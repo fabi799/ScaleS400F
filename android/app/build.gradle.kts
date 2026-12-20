@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.fabi799.scale_s400_local"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
