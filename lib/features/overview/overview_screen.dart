@@ -9,6 +9,7 @@ import '../../domain/models/measurement.dart';
 import '../../domain/models/metric_definition.dart';
 import '../../domain/models/user_profile.dart';
 import '../shared/providers.dart';
+import '../sync/lan_sync_screen.dart';
 import 'metric_detail_sheet.dart';
 
 class OverviewScreen extends ConsumerWidget {
@@ -84,14 +85,16 @@ class OverviewScreen extends ConsumerWidget {
                       for (final category in MetricCategory.values) ...[
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: Row(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 category.label,
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
-                              const SizedBox(width: 8),
                               Text(
                                 '(pulsa cualquier tarjeta para detalle)',
                                 style: Theme.of(context).textTheme.bodySmall
@@ -243,9 +246,16 @@ class _HeroOverviewCard extends StatelessWidget {
                       avatar: const Icon(Icons.storage_outlined, size: 16),
                       label: Text(latest.captureSource.label),
                     ),
-                    const Chip(
-                      avatar: Icon(Icons.wifi_tethering, size: 16),
-                      label: Text('Local · LAN Sync en Fase 3'),
+                    ActionChip(
+                      avatar: const Icon(Icons.wifi_tethering, size: 16),
+                      label: const Text('LAN Sync Wi-Fi'),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const LanSyncScreen(),
+                          ),
+                        );
+                      },
                     ),
                     FilledButton.tonalIcon(
                       onPressed: onStartSimulatedWeighIn,

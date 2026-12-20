@@ -6,6 +6,7 @@ import '../../core/logging/log_sanitizer.dart';
 import '../../domain/ble_protocol/measurement_deduplicator.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/user_profile.dart';
+import '../../domain/sync/sync_models.dart';
 import '../db/app_database.dart';
 
 class MeasurementRepository {
@@ -266,6 +267,185 @@ class MeasurementRepository {
     }
     await upsertMeasurement(decision.measurement!);
     return decision.action;
+  }
+
+  // ---- Sync Peers, Outbox y Delta Sync (ADR-002 / ADR-005) ----------------
+
+  Stream<List<SyncPeerRecord>> watchSyncPeers() {
+    return (_db.select(
+      _db.syncPeers,
+    )..orderBy([(t) => OrderingTerm.desc(t.pairedAtUtc)])).watch().map(
+      (rows) => rows
+          .map(
+            (r) => SyncPeerRecord(
+              peerDeviceId: r.peerDeviceId,
+              displayName: r.displayName,
+              lastKnownIp: r.lastKnownIp,
+              port: r.port,
+              lastSyncCursorUtc: r.lastSyncCursorUtc?.toUtc(),
+              pairedAtUtc: r.pairedAtUtc.toUtc(),
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Future<void> upsertSyncPeer(SyncPeerRecord peer) async {
+    await _db
+        .into(_db.syncPeers)
+        .insertOnConflictUpdate(
+          SyncPeersCompanion(
+            peerDeviceId: Value(peer.peerDeviceId),
+            displayName: Value(peer.displayName),
+            lastKnownIp: Value(peer.lastKnownIp),
+            port: Value(peer.port),
+            lastSyncCursorUtc: Value(peer.lastSyncCursorUtc?.toUtc()),
+            pairedAtUtc: Value(peer.pairedAtUtc.toUtc()),
+          ),
+        );
+  }
+
+  Future<void> updatePeerCursor(
+    String peerDeviceId,
+    DateTime cursorUtc, {
+    String? lastKnownIp,
+    int? port,
+  }) async {
+    await (_db.update(
+      _db.syncPeers,
+    )..where((t) => t.peerDeviceId.equals(peerDeviceId))).write(
+      SyncPeersCompanion(
+        lastSyncCursorUtc: Value(cursorUtc.toUtc()),
+        lastKnownIp: lastKnownIp != null
+            ? Value(lastKnownIp)
+            : const Value.absent(),
+        port: port != null ? Value(port) : const Value.absent(),
+      ),
+    );
+  }
+
+  Future<void> deleteSyncPeer(String peerDeviceId) async {
+    await (_db.delete(
+      _db.syncPeers,
+    )..where((t) => t.peerDeviceId.equals(peerDeviceId))).go();
+  }
+
+  Future<int> enqueueOutbox({
+    required String target,
+    required String entityType,
+    required String entityUuid,
+    String operation = 'upsert',
+  }) {
+    return _db
+        .into(_db.syncOutbox)
+        .insert(
+          SyncOutboxCompanion(
+            target: Value(target),
+            entityType: Value(entityType),
+            entityUuid: Value(entityUuid),
+            operation: Value(operation),
+            status: const Value('pending'),
+          ),
+        );
+  }
+
+  Future<List<SyncOutboxData>> getPendingOutbox(String target) {
+    return (_db.select(_db.syncOutbox)..where(
+          (t) =>
+              t.target.equals(target) &
+              (t.status.equals('pending') | t.status.equals('failed')),
+        ))
+        .get();
+  }
+
+  Future<void> markOutboxDone(int id) async {
+    await (_db.update(_db.syncOutbox)..where((t) => t.id.equals(id))).write(
+      const SyncOutboxCompanion(status: Value('done')),
+    );
+  }
+
+  Future<void> markOutboxFailed(int id, String error) async {
+    final row = await (_db.select(
+      _db.syncOutbox,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    final retries = (row?.retryCount ?? 0) + 1;
+    await (_db.update(_db.syncOutbox)..where((t) => t.id.equals(id))).write(
+      SyncOutboxCompanion(
+        status: const Value('failed'),
+        retryCount: Value(retries),
+        nextRetryAtUtc: Value(
+          DateTime.now().toUtc().add(Duration(seconds: 30 * retries)),
+        ),
+        lastError: Value(sanitizeLogMessage(error)),
+      ),
+    );
+  }
+
+  Future<List<UserProfile>> getAllProfilesForSync({DateTime? sinceUtc}) async {
+    final q = _db.select(_db.userProfiles);
+    if (sinceUtc != null) {
+      q.where((t) => t.updatedAtUtc.isBiggerOrEqualValue(sinceUtc.toUtc()));
+    }
+    final rows = await q.get();
+    return rows.map(_mapProfile).toList();
+  }
+
+  Future<List<Measurement>> getAllMeasurementsForSync({
+    DateTime? sinceUtc,
+  }) async {
+    final q = _db.select(_db.measurements);
+    if (sinceUtc != null) {
+      q.where((t) => t.updatedAtUtc.isBiggerOrEqualValue(sinceUtc.toUtc()));
+    }
+    final rows = await q.get();
+    if (rows.isEmpty) return const [];
+    final uuids = rows.map((r) => r.uuid).toList();
+    final tagRows = await (_db.select(
+      _db.measurementTags,
+    )..where((t) => t.measurementUuid.isIn(uuids))).get();
+    final tagsByUuid = <String, List<String>>{};
+    for (final tr in tagRows) {
+      if (tr.deletedAtUtc == null) {
+        tagsByUuid.putIfAbsent(tr.measurementUuid, () => []).add(tr.tag);
+      }
+    }
+    return rows
+        .map((r) => _mapMeasurement(r, tagsByUuid[r.uuid] ?? const []))
+        .toList();
+  }
+
+  Future<void> applySyncMergeTransaction({
+    required List<UserProfile> profiles,
+    required List<Measurement> measurements,
+  }) async {
+    await _db.transaction(() async {
+      for (final p in profiles) {
+        await upsertProfile(p);
+      }
+      if (measurements.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAllOnConflictUpdate(
+            _db.measurements,
+            measurements.map(_toCompanion).toList(),
+          );
+          final tags = <MeasurementTagsCompanion>[];
+          for (final m in measurements) {
+            for (final t in m.tags.toSet()) {
+              tags.add(
+                MeasurementTagsCompanion(
+                  measurementUuid: Value(m.uuid),
+                  tag: Value(t),
+                  updatedAtUtc: Value(m.updatedAtUtc.toUtc()),
+                ),
+              );
+            }
+          }
+          if (tags.isNotEmpty) {
+            batch.insertAllOnConflictUpdate(_db.measurementTags, tags);
+          }
+        });
+      }
+    });
   }
 
   MeasurementsCompanion _toCompanion(Measurement m) {

@@ -4,6 +4,13 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+### Added (Fase 3 — Importadores, LAN Sync Wi-Fi "Plus", Exportación y Health Connect)
+- **LAN Sync Wi-Fi "Plus" (ADR-005):** `LanSyncCrypto` (cifrado AEAD `AES-256-GCM` + `HKDF-SHA256` + anti-replay), `DeterministicMergeEngine` (LWW + *soft deletes* + dedup semántica), `LanSyncServer` (Windows HTTP puerto `41401` + UDP `41400` + QR), `LanSyncClient` (triple descubrimiento IP cacheada + UDP + mDNS + `POST /sync` incremental), `LanSyncScreen` y `QrPairingScannerScreen`.
+- **Importadores de histórico (`HistoryImporter`):** `XiaomiExportImporter` (`.csv` / `.json`), `UniversalSpreadsheetImporter` (`.csv` europeo `;`/`,` y `.xlsx` + plantilla descargable), `ImportOrchestrator` con previsualización y backup SQLite automático previo.
+- **Exportación en 1 clic (`DataExporter`):** libro Excel `.xlsx` con 2 hojas (`Mediciones` y `Resumen Mensual`) y `.csv` UTF-8 con BOM (`ImportExportScreen`).
+- **Android Health Connect (`ExternalHealthGateway`):** `HealthConnectGateway` (Android `minSdk = 26`, permisos y rationale en `AndroidManifest.xml`, escritura vía `sync_outbox` y lectura puntual), `NoopHealthGateway` en Windows y `HealthConnectScreen` con guía de puente a Huawei Health vía Health Sync.
+- 8 nuevos tests (33 tests totales en verde), incluyendo test loopback real cliente ↔ servidor sobre `127.0.0.1` con cifrado AEAD y export/re-import `.xlsx`.
+
 ### Added (Fase 2 — Motor BLE Xiaomi S400 en Android)
 - Capa criptográfica y de protocolo S400 en **Dart puro** (`lib/domain/ble_protocol/`): `S400Crypto` (`HKDF-SHA256`, `HMAC-SHA256`, `AES-128-CCM` 4B tag), `MiBeaconS400Parser` (`0xFE95` / `0x6E16` dual `50 kHz` / `250 kHz`), `MiotProtocol` + `S400StoredRecord` (33 campos nativos `fw 2.1.1_0006`), `S400GattSession` (handshake Mi Home v2, CMTP live/final y backfill offline sin borrado) y `MeasurementDeduplicator`.
 - `AndroidBleS400Transport` aislado en `lib/platform/ble_android/` con máquina de estados BLE explícita, permisos Android 12+ (`AndroidManifest.xml`), modos *After-Weigh-In + Pasivo*, *Live GATT* y *Solo Pasivo*, backoff exponencial y limpieza GATT en `finally`.

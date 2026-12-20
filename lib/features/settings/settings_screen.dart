@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/transport/mock_scale_transport.dart';
 import '../../platform/platform_registry.dart';
+import '../health/health_connect_screen.dart';
+import '../import_export/import_export_screen.dart';
 import '../onboarding_ble/ble_onboarding_screen.dart';
 import '../shared/providers.dart';
+import '../sync/lan_sync_screen.dart';
 import 'diagnostic_logs_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -253,6 +256,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.wifi_tethering),
+                      title: const Text(
+                        'Sincronización Móvil ↔ PC (LAN Sync Wi-Fi "Plus")',
+                      ),
+                      subtitle: const Text(
+                        'Servidor local Windows (puerto 41401), emparejamiento QR y cifrado AES-256-GCM',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const LanSyncScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.import_export_outlined),
+                      title: const Text(
+                        'Importar / Exportar (.xlsx, .csv, Xiaomi)',
+                      ),
+                      subtitle: const Text(
+                        'Migración de histórico con backup automático y exportación Excel en 1 clic',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ImportExportScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.favorite_outline),
+                      title: const Text(
+                        'Health Connect · Puente Huawei Health',
+                      ),
+                      subtitle: const Text(
+                        'Escritura automática en Android Health Connect y guía Health Sync',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const HealthConnectScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.receipt_long_outlined),
                       title: const Text('Visor de logs sanitizados'),
                       subtitle: const Text(
@@ -289,10 +346,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         '• Fase 1 (completada): SQLite WAL, Simulador 12M, Dashboard S400 y Gráficas.',
                       ),
                       const Text(
-                        '• Fase 2 (activa): Protocolo BLE S400 en Dart puro, AndroidBleS400Transport, Pesaje Rápido, Onboarding y Logs sanitizados.',
+                        '• Fase 2 (completada): Protocolo BLE S400 en Dart puro, AndroidBleS400Transport, Pesaje Rápido, Onboarding y Logs sanitizados.',
                       ),
                       const Text(
-                        '• Fase 3 (siguiente): Importador Xiaomi/CSV/XLSX, LAN Sync Wi-Fi "Plus" (ADR-005) y Health Connect.',
+                        '• Fase 3 (activa): Importador Xiaomi/CSV/XLSX, LAN Sync Wi-Fi "Plus" (ADR-005), exportación Excel/CSV y Android Health Connect.',
+                      ),
+                      const Text(
+                        '• Fase 4 (siguiente): Calendario mensual, comparador, modo invitado, pulido pro y release.yml.',
                       ),
                     ],
                   ),

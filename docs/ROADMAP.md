@@ -55,7 +55,7 @@ Hoja de ruta incremental orientada a **MVP realista primero**: llegar rápidamen
 
 ---
 
-## Fase 3 — Migración de Histórico, Sincronización Móvil ↔ PC y Puente Huawei Health
+## Fase 3 — Migración de Histórico, Sincronización Móvil ↔ PC y Puente Huawei Health *(COMPLETADA)*
 **Objetivo:** Importar todo el histórico antiguo, sincronizar Android ↔ Windows de forma fiable y publicar en Health Connect.
 - **Prerrequisito del usuario:** Archivo histórico exportado de Xiaomi Smart Home en `exports/` (local, ignorado por Git).
 - **Entregables:**

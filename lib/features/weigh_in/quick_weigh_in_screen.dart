@@ -107,6 +107,29 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
       final action = await ref
           .read(measurementRepositoryProvider)
           .upsertWithDeduplication(m);
+      // Outbox + escritura asíncrona en Android Health Connect si está activo
+      if (action != DedupAction.skipDuplicate &&
+          ref.read(healthAutoSyncEnabledProvider)) {
+        final repo = ref.read(measurementRepositoryProvider);
+        final outboxId = await repo.enqueueOutbox(
+          target: 'health_connect',
+          entityType: 'measurement',
+          entityUuid: m.uuid,
+        );
+        unawaited(() async {
+          final ok = await ref
+              .read(externalHealthGatewayProvider)
+              .writeMeasurement(m);
+          if (ok) {
+            await repo.markOutboxDone(outboxId);
+          } else {
+            await repo.markOutboxFailed(
+              outboxId,
+              'Escritura pendiente en Health Connect',
+            );
+          }
+        }());
+      }
       if (!mounted) return;
       final msg = switch (action) {
         DedupAction.insertNew =>

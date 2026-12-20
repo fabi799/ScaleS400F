@@ -6,15 +6,23 @@ import '../../core/security/scale_credentials.dart';
 import '../../core/security/secure_credentials_store.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_backup_service.dart';
+import '../../data/export/data_exporter.dart';
 import '../../data/repositories/measurement_repository.dart';
 import '../../domain/analytics/analytics_engine.dart';
 import '../../domain/body_composition/body_composition_calculator.dart';
 import '../../domain/body_composition/healthy_ranges.dart';
+import '../../domain/health/external_health_gateway.dart';
+import '../../domain/importers/import_orchestrator.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/user_profile.dart';
+import '../../domain/sync/sync_models.dart';
 import '../../domain/transport/mock_scale_transport.dart';
 import '../../domain/transport/scale_transport.dart';
+import '../../platform/desktop/noop_health_gateway.dart';
+import '../../platform/health_android/health_connect_gateway.dart';
 import '../../platform/platform_registry.dart';
+import '../../sync/lan_wifi/lan_sync_client.dart';
+import '../../sync/lan_wifi/lan_sync_server.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -59,6 +67,57 @@ final scaleCredentialsProvider =
 final backupServiceProvider = Provider<DatabaseBackupService>((ref) {
   return DatabaseBackupService(ref.watch(appDatabaseProvider));
 });
+
+final dataExporterProvider = Provider<DataExporter>(
+  (ref) => const DataExporter(),
+);
+
+final importOrchestratorProvider = Provider<ImportOrchestrator>((ref) {
+  return ImportOrchestrator(
+    repository: ref.watch(measurementRepositoryProvider),
+    backupService: ref.watch(backupServiceProvider),
+    logger: ref.watch(diagnosticLoggerProvider),
+  );
+});
+
+final lanSyncServerProvider = Provider<LanSyncServer>((ref) {
+  final server = LanSyncServer(
+    repository: ref.watch(measurementRepositoryProvider),
+    credentialsStore: ref.watch(credentialsStoreProvider),
+    logger: ref.watch(diagnosticLoggerProvider),
+  );
+  ref.onDispose(server.stop);
+  return server;
+});
+
+final lanSyncClientProvider = Provider<LanSyncClient>((ref) {
+  return LanSyncClient(
+    repository: ref.watch(measurementRepositoryProvider),
+    credentialsStore: ref.watch(credentialsStoreProvider),
+    logger: ref.watch(diagnosticLoggerProvider),
+  );
+});
+
+final syncPeersStreamProvider = StreamProvider<List<SyncPeerRecord>>((ref) {
+  return ref.watch(measurementRepositoryProvider).watchSyncPeers();
+});
+
+final externalHealthGatewayProvider = Provider<ExternalHealthGateway>((ref) {
+  if (PlatformRegistry.isAndroid) {
+    return HealthConnectGateway(logger: ref.watch(diagnosticLoggerProvider));
+  }
+  return const NoopHealthGateway();
+});
+
+class HealthAutoSyncNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setEnabled(bool enabled) => state = enabled;
+}
+
+final healthAutoSyncEnabledProvider =
+    NotifierProvider<HealthAutoSyncNotifier, bool>(HealthAutoSyncNotifier.new);
 
 final analyticsEngineProvider = Provider<AnalyticsEngine>((ref) {
   return const AnalyticsEngine();

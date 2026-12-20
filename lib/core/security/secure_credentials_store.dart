@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../domain/ble_protocol/s400_constants.dart';
 import 'scale_credentials.dart';
@@ -9,6 +10,11 @@ abstract class SecureCredentialsStore {
   Future<ScaleCredentials> loadScaleCredentials();
   Future<void> saveScaleCredentials(ScaleCredentials credentials);
   Future<void> clearScaleCredentials();
+
+  Future<String> getOrCreateLocalDeviceId();
+  Future<void> saveLanPeerSecret(String peerId, String secretB64);
+  Future<String?> loadLanPeerSecret(String peerId);
+  Future<void> deleteLanPeerSecret(String peerId);
 }
 
 class FlutterSecureCredentialsStore implements SecureCredentialsStore {
@@ -16,11 +22,14 @@ class FlutterSecureCredentialsStore implements SecureCredentialsStore {
     : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
+  final _uuid = const Uuid();
 
   static const _kMac = 'scales400_mac';
   static const _kBleKey = 'scales400_ble_key';
   static const _kLoginToken = 'scales400_login_token';
   static const _kMode = 'scales400_ble_mode';
+  static const _kDeviceId = 'scales400_local_device_id';
+  static const _kLanSecretPrefix = 'scales400_lan_secret_';
 
   @override
   Future<ScaleCredentials> loadScaleCredentials() async {
@@ -61,10 +70,47 @@ class FlutterSecureCredentialsStore implements SecureCredentialsStore {
     await _storage.delete(key: _kLoginToken);
     await _storage.delete(key: _kMode);
   }
+
+  @override
+  Future<String> getOrCreateLocalDeviceId() async {
+    try {
+      final existing = await _storage.read(key: _kDeviceId);
+      if (existing != null && existing.isNotEmpty) return existing;
+      final generated = _uuid.v4();
+      await _storage.write(key: _kDeviceId, value: generated);
+      return generated;
+    } catch (_) {
+      return _uuid.v4();
+    }
+  }
+
+  @override
+  Future<void> saveLanPeerSecret(String peerId, String secretB64) async {
+    await _storage.write(key: '$_kLanSecretPrefix$peerId', value: secretB64);
+  }
+
+  @override
+  Future<String?> loadLanPeerSecret(String peerId) async {
+    try {
+      return await _storage.read(key: '$_kLanSecretPrefix$peerId');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> deleteLanPeerSecret(String peerId) async {
+    await _storage.delete(key: '$_kLanSecretPrefix$peerId');
+  }
 }
 
 class InMemoryCredentialsStore implements SecureCredentialsStore {
+  InMemoryCredentialsStore({String? deviceId})
+    : _deviceId = deviceId ?? const Uuid().v4();
+
   ScaleCredentials _current = const ScaleCredentials();
+  final String _deviceId;
+  final _lanSecrets = <String, String>{};
 
   @override
   Future<ScaleCredentials> loadScaleCredentials() async => _current;
@@ -77,5 +123,21 @@ class InMemoryCredentialsStore implements SecureCredentialsStore {
   @override
   Future<void> clearScaleCredentials() async {
     _current = const ScaleCredentials();
+  }
+
+  @override
+  Future<String> getOrCreateLocalDeviceId() async => _deviceId;
+
+  @override
+  Future<void> saveLanPeerSecret(String peerId, String secretB64) async {
+    _lanSecrets[peerId] = secretB64;
+  }
+
+  @override
+  Future<String?> loadLanPeerSecret(String peerId) async => _lanSecrets[peerId];
+
+  @override
+  Future<void> deleteLanPeerSecret(String peerId) async {
+    _lanSecrets.remove(peerId);
   }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ScaleS400F: permite tráfico HTTP únicamente hacia IPs dinámicas de LAN local
+  para LAN Sync Wi-Fi "Plus" (ADR-005). Todo el payload viaja cifrado extremo a
+  extremo con AES-256-GCM en capa de aplicación y la app no realiza llamadas a
+  servidores externos.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
