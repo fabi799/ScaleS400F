@@ -4,14 +4,12 @@ Hoja de ruta incremental orientada a **MVP realista primero**: llegar rápidamen
 
 ---
 
-## Prerrequisitos de Entorno Local (Detectados en Fase 0)
-
-Antes de ejecutar builds locales en **Fase 1**, verificar en este PC Windows:
-- [x] **Git instalado:** `git version 2.56.1.windows.2` detectado.
-- [ ] **Configuración Git + Remoto:** configurar `git config --global user.name`, `user.email`, inicializar repositorio (`git init -b main`) y conectar `origin` con la URL de GitHub del usuario.
-- [ ] **Flutter SDK (stable):** **no detectado en `PATH`** ni rutas estándar (`C:\src\flutter`, `C:\flutter`, `%USERPROFILE%\flutter`). Necesario para `flutter pub get`, `flutter test`, `flutter analyze` y builds locales.
-- [ ] **Visual Studio 2022 (Desktop development with C++):** requerido por Flutter para compilar la app nativa de Windows (`flutter build windows --release`).
-- [ ] **Android SDK + JDK 17:** requerido para compilar/instalar localmente el APK de Android (GitHub Actions compila ambos objetivos en la nube en cualquier caso).
+## Prerrequisitos de Entorno Local
+- [x] **Git instalado:** `git version 2.56.1.windows.2`.
+- [x] **Configuración Git + Remoto:** `https://github.com/fabi799/ScaleS400F` (Público, MIT, rama `main`).
+- [x] **Flutter SDK (stable):** `Flutter 3.50.3` / `Dart 3.14.3` instalado en `C:\src\flutter` y añadido al `PATH` de usuario.
+- [x] **Visual Studio 2022 (Desktop development with C++):** `Visual Studio Build Tools 2022 17.14.45` con `VC.Tools` y `CMake`.
+- [ ] **Android SDK (opcional en local):** GitHub Actions compila Android APK en `ubuntu-latest`; instalar localmente solo si se desea depurar por USB desde este PC.
 
 ---
 
@@ -26,7 +24,7 @@ Antes de ejecutar builds locales en **Fase 1**, verificar en este PC Windows:
 
 ---
 
-## Fase 1 — MVP Base: Núcleo Local, Simulador 12M, UI Profesional (Android + Windows) y CI
+## Fase 1 — MVP Base: Núcleo Local, Simulador 12M, UI Profesional (Android + Windows) y CI *(COMPLETADA)*
 **Objetivo:** App compilando y pasando tests en Android y Windows con 12 meses de datos sintéticos realistas y analítica completa.
 - **Entregables:**
   1. Inicializar Git + remoto GitHub + crear esqueleto Flutter (`android`, `windows`) con `ScaleTransport` desacoplado (`DesktopNoBleTransport` + `MockScaleTransport`, sin BLE en Windows).

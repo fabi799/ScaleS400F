@@ -34,7 +34,7 @@ Aplicación local-first, estable y visualmente pulida multiplataforma para la b�
 - **Secretos de CI/Release:** Usar exclusivamente **GitHub Repository Secrets** (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
 
 ## 4. Entorno Local y Comandos del Proyecto
-- **Estado detectado en Fase 0:** Git `2.56.1` instalado; Flutter SDK, Visual Studio C++ Desktop workload y Android SDK aún no detectados en `PATH` ni rutas estándar (verificar antes de iniciar Fase 1).
+- **Estado actual:** Git `2.56.1`, Flutter `3.50.3` (Dart `3.14.3`) instalado en `C:\src\flutter` y `Visual Studio Build Tools 2022 17.14.45` verificados. Repositorio remoto: `https://github.com/fabi799/ScaleS400F` (Público, MIT).
 - **Comandos de verificación (Fase 1+):**
   - Instalar dependencias: `flutter pub get`
   - Generación de código (`drift`): `dart run build_runner build --delete-conflicting-outputs`

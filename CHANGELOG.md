@@ -4,6 +4,15 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+### Added (Fase 1 — MVP Base, Entorno y CI)
+- Repositorio público `https://github.com/fabi799/ScaleS400F` con licencia MIT y workflow `.github/workflows/ci.yml` fijado a Flutter `3.50.3` (`analyze-and-test`, `build-android`, `build-windows`).
+- Proyecto Flutter multiplataforma (`android` + `windows`) con `ScaleTransport` desacoplado (`MockScaleTransport` + `DesktopNoBleTransport`, cero dependencias BLE nativas en Windows).
+- Persistencia local-first en SQLite (`drift` WAL) con tablas `UserProfiles`, `Measurements`, `MeasurementTags`, `SyncPeers`, `SyncOutbox` y `DiagnosticLogs`, más `DatabaseBackupService` rotativo (`VACUUM INTO`).
+- Motor de composición corporal (`BodyCompositionCalculator`) + evaluador de rangos saludables personalizados (`HealthyRangeEvaluator`).
+- Motor de analítica temporal (`AnalyticsEngine`): SMA 7d, ventanas `7D/30D/90D/6M/1A/Todo`, calendario navegable `Semana/Mes/Año`, estadísticas y downsampling.
+- UI Material 3 responsiva (Dark/Light, `tabularFigures`): Dashboard Hoy con las 18 métricas S400, detalle individual con barra de rangos saludables, gráficas interactivas `fl_chart`, historial con filtros/manual/Undo, pesaje simulado en vivo y Ajustes.
+- Sanitizador de logs (`sanitizeLogMessage`) y suite inicial de 11 tests unitarios y de widget en verde.
+
 ### Added (Fase 0 — Auditoría, Arquitectura y Gobernanza)
 - Auditoría completa de los 9 repositorios de referencia en `./repos_referencia/` y verificación de sus licencias reales (`Apache-2.0`, `MIT`, `GPL-3.0`, sin `LICENSE`).
 - Especificación técnica completa del protocolo BLE Xiaomi S400 (`MJTZC01YM` / `yunmai.scales.ms104`, fw `2.1.1_0006`) en `docs/ARCHITECTURE.md`: Nivel 1 Pasivo MiBeacon `0xFE95` / `0x6E16`, Nivel 2 GATT autenticado Mi Home v2, MIoT `siid=9` (33 campos nativos), modo recomendado **After-Weigh-In + Pasivo** y máquina de estados BLE Android-only.

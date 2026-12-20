@@ -1,0 +1,330 @@
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/logging/log_sanitizer.dart';
+import '../../domain/models/measurement.dart';
+import '../../domain/models/user_profile.dart';
+import '../db/app_database.dart';
+
+class MeasurementRepository {
+  MeasurementRepository(this._db);
+
+  final AppDatabase _db;
+  final _uuid = const Uuid();
+
+  Future<UserProfile> getOrCreateDefaultProfile() async {
+    final existing =
+        await (_db.select(_db.userProfiles)
+              ..where((t) => t.deletedAtUtc.isNull())
+              ..limit(1))
+            .getSingleOrNull();
+
+    if (existing != null) {
+      return _mapProfile(existing);
+    }
+
+    final now = DateTime.now().toUtc();
+    final profile = UserProfile(
+      uuid: _uuid.v4(),
+      name: 'Usuario Principal',
+      sex: Sex.male,
+      birthDate: DateTime.utc(1992, 6, 15),
+      heightCm: 178,
+      scaleProfileSlot: 1,
+      targetWeightKg: 75.0,
+      targetFatPercent: 16.0,
+      updatedAtUtc: now,
+    );
+
+    await upsertProfile(profile);
+    return profile;
+  }
+
+  Stream<UserProfile?> watchPrimaryProfile() {
+    return (_db.select(_db.userProfiles)
+          ..where((t) => t.deletedAtUtc.isNull())
+          ..limit(1))
+        .watchSingleOrNull()
+        .map((row) => row == null ? null : _mapProfile(row));
+  }
+
+  Future<void> upsertProfile(UserProfile profile) async {
+    await _db
+        .into(_db.userProfiles)
+        .insertOnConflictUpdate(
+          UserProfilesCompanion(
+            uuid: Value(profile.uuid),
+            name: Value(profile.name),
+            sex: Value(profile.sex.name),
+            birthDate: Value(profile.birthDate.toUtc()),
+            heightCm: Value(profile.heightCm),
+            scaleProfileSlot: Value(profile.scaleProfileSlot),
+            targetWeightKg: Value(profile.targetWeightKg),
+            targetFatPercent: Value(profile.targetFatPercent),
+            isGuest: Value(profile.isGuest),
+            updatedAtUtc: Value(profile.updatedAtUtc.toUtc()),
+            deletedAtUtc: Value(profile.deletedAtUtc?.toUtc()),
+          ),
+        );
+  }
+
+  Stream<List<Measurement>> watchActiveMeasurements(String userId) {
+    final query = _db.select(_db.measurements)
+      ..where((t) => t.userId.equals(userId) & t.deletedAtUtc.isNull())
+      ..orderBy([(t) => OrderingTerm.desc(t.measuredAtUtc)]);
+
+    return query.watch().asyncMap((rows) async {
+      if (rows.isEmpty) return const <Measurement>[];
+      final uuids = rows.map((r) => r.uuid).toList();
+      final tagRows =
+          await (_db.select(_db.measurementTags)..where(
+                (t) => t.measurementUuid.isIn(uuids) & t.deletedAtUtc.isNull(),
+              ))
+              .get();
+
+      final tagsByUuid = <String, List<String>>{};
+      for (final tr in tagRows) {
+        tagsByUuid.putIfAbsent(tr.measurementUuid, () => []).add(tr.tag);
+      }
+
+      return rows
+          .map((r) => _mapMeasurement(r, tagsByUuid[r.uuid] ?? const []))
+          .toList();
+    });
+  }
+
+  Future<int> countActiveMeasurements(String userId) async {
+    final countExp = _db.measurements.uuid.count();
+    final query = _db.selectOnly(_db.measurements)
+      ..addColumns([countExp])
+      ..where(
+        _db.measurements.userId.equals(userId) &
+            _db.measurements.deletedAtUtc.isNull(),
+      );
+    final row = await query.getSingle();
+    return row.read(countExp) ?? 0;
+  }
+
+  Future<void> upsertMeasurement(Measurement m) async {
+    await _db.transaction(() async {
+      await _db.into(_db.measurements).insertOnConflictUpdate(_toCompanion(m));
+      await (_db.delete(
+        _db.measurementTags,
+      )..where((t) => t.measurementUuid.equals(m.uuid))).go();
+      for (final tag in m.tags.toSet()) {
+        await _db
+            .into(_db.measurementTags)
+            .insert(
+              MeasurementTagsCompanion(
+                measurementUuid: Value(m.uuid),
+                tag: Value(tag),
+                updatedAtUtc: Value(m.updatedAtUtc.toUtc()),
+              ),
+            );
+      }
+    });
+  }
+
+  Future<void> insertBatch(List<Measurement> items) async {
+    await _db.transaction(() async {
+      await _db.batch((batch) {
+        batch.insertAllOnConflictUpdate(
+          _db.measurements,
+          items.map(_toCompanion).toList(),
+        );
+        final tagCompanions = <MeasurementTagsCompanion>[];
+        for (final m in items) {
+          for (final tag in m.tags.toSet()) {
+            tagCompanions.add(
+              MeasurementTagsCompanion(
+                measurementUuid: Value(m.uuid),
+                tag: Value(tag),
+                updatedAtUtc: Value(m.updatedAtUtc.toUtc()),
+              ),
+            );
+          }
+        }
+        if (tagCompanions.isNotEmpty) {
+          batch.insertAllOnConflictUpdate(_db.measurementTags, tagCompanions);
+        }
+      });
+    });
+  }
+
+  Future<void> replaceMockHistory({
+    required String userId,
+    required List<Measurement> newItems,
+  }) async {
+    await _db.transaction(() async {
+      final mockIds =
+          await (_db.select(_db.measurements)..where(
+                (t) =>
+                    t.userId.equals(userId) &
+                    t.captureSource.equals(CaptureSource.mock.wire),
+              ))
+              .map((r) => r.uuid)
+              .get();
+
+      if (mockIds.isNotEmpty) {
+        await (_db.delete(
+          _db.measurementTags,
+        )..where((t) => t.measurementUuid.isIn(mockIds))).go();
+        await (_db.delete(
+          _db.measurements,
+        )..where((t) => t.uuid.isIn(mockIds))).go();
+      }
+    });
+    await insertBatch(newItems);
+  }
+
+  Future<void> softDeleteMeasurement(String uuid) async {
+    final now = DateTime.now().toUtc();
+    await (_db.update(
+      _db.measurements,
+    )..where((t) => t.uuid.equals(uuid))).write(
+      MeasurementsCompanion(deletedAtUtc: Value(now), updatedAtUtc: Value(now)),
+    );
+  }
+
+  Future<void> restoreMeasurement(String uuid) async {
+    final now = DateTime.now().toUtc();
+    await (_db.update(
+      _db.measurements,
+    )..where((t) => t.uuid.equals(uuid))).write(
+      MeasurementsCompanion(
+        deletedAtUtc: const Value(null),
+        updatedAtUtc: Value(now),
+      ),
+    );
+  }
+
+  Future<void> toggleOutlier(String uuid, {required bool isOutlier}) async {
+    final now = DateTime.now().toUtc();
+    await (_db.update(
+      _db.measurements,
+    )..where((t) => t.uuid.equals(uuid))).write(
+      MeasurementsCompanion(
+        isOutlier: Value(isOutlier),
+        updatedAtUtc: Value(now),
+      ),
+    );
+  }
+
+  Future<void> appendDiagnosticLog({
+    required String category,
+    required String level,
+    required String message,
+  }) async {
+    await _db
+        .into(_db.diagnosticLogs)
+        .insert(
+          DiagnosticLogsCompanion(
+            timestampUtc: Value(DateTime.now().toUtc()),
+            category: Value(category),
+            level: Value(level),
+            messageSanitized: Value(sanitizeLogMessage(message)),
+          ),
+        );
+  }
+
+  MeasurementsCompanion _toCompanion(Measurement m) {
+    return MeasurementsCompanion(
+      uuid: Value(m.uuid),
+      userId: Value(m.userId),
+      measuredAtUtc: Value(m.measuredAtUtc.toUtc()),
+      updatedAtUtc: Value(m.updatedAtUtc.toUtc()),
+      deletedAtUtc: Value(m.deletedAtUtc?.toUtc()),
+      sourceDeviceId: Value(m.sourceDeviceId),
+      captureSource: Value(m.captureSource.wire),
+      evaluationSource: Value(m.evaluationSource.wire),
+      weightKg: Value(m.weightKg),
+      bmi: Value(m.bmi),
+      fatPercent: Value(m.fatPercent),
+      fatMassKg: Value(m.fatMassKg),
+      muscleMassKg: Value(m.muscleMassKg),
+      musclePercent: Value(m.musclePercent),
+      fatFreeMassKg: Value(m.fatFreeMassKg),
+      waterPercent: Value(m.waterPercent),
+      waterMassKg: Value(m.waterMassKg),
+      boneMassKg: Value(m.boneMassKg),
+      bonePercent: Value(m.bonePercent),
+      visceralFat: Value(m.visceralFat),
+      proteinPercent: Value(m.proteinPercent),
+      proteinMassKg: Value(m.proteinMassKg),
+      bmrKcalDay: Value(m.bmrKcalDay),
+      idealWeightKg: Value(m.idealWeightKg),
+      heartRateBpm: Value(m.heartRateBpm),
+      metabolicAgeYears: Value(m.metabolicAgeYears),
+      bodyTypeCode: Value(m.bodyTypeCode),
+      bodyTypeName: Value(m.bodyTypeName),
+      bodyScore: Value(m.bodyScore),
+      impedance50khzOhm: Value(m.impedance50khzOhm),
+      impedance250khzOhm: Value(m.impedance250khzOhm),
+      impedanceRatio: Value(m.computedImpedanceRatio),
+      isOutlier: Value(m.isOutlier),
+      note: Value(m.note),
+      frameCounter: Value(m.frameCounter),
+      deviceTimestamp: Value(m.deviceTimestamp),
+      rawPayload: Value(m.rawPayload),
+    );
+  }
+
+  UserProfile _mapProfile(UserProfileRow row) {
+    return UserProfile(
+      uuid: row.uuid,
+      name: row.name,
+      sex: Sex.fromWire(row.sex),
+      birthDate: row.birthDate.toUtc(),
+      heightCm: row.heightCm,
+      scaleProfileSlot: row.scaleProfileSlot,
+      targetWeightKg: row.targetWeightKg,
+      targetFatPercent: row.targetFatPercent,
+      isGuest: row.isGuest,
+      updatedAtUtc: row.updatedAtUtc.toUtc(),
+      deletedAtUtc: row.deletedAtUtc?.toUtc(),
+    );
+  }
+
+  Measurement _mapMeasurement(MeasurementRow row, List<String> tags) {
+    return Measurement(
+      uuid: row.uuid,
+      userId: row.userId,
+      measuredAtUtc: row.measuredAtUtc.toUtc(),
+      updatedAtUtc: row.updatedAtUtc.toUtc(),
+      deletedAtUtc: row.deletedAtUtc?.toUtc(),
+      sourceDeviceId: row.sourceDeviceId,
+      captureSource: CaptureSource.fromWire(row.captureSource),
+      evaluationSource: EvaluationSource.fromWire(row.evaluationSource),
+      weightKg: row.weightKg,
+      bmi: row.bmi,
+      fatPercent: row.fatPercent,
+      fatMassKg: row.fatMassKg,
+      muscleMassKg: row.muscleMassKg,
+      musclePercent: row.musclePercent,
+      fatFreeMassKg: row.fatFreeMassKg,
+      waterPercent: row.waterPercent,
+      waterMassKg: row.waterMassKg,
+      boneMassKg: row.boneMassKg,
+      bonePercent: row.bonePercent,
+      visceralFat: row.visceralFat,
+      proteinPercent: row.proteinPercent,
+      proteinMassKg: row.proteinMassKg,
+      bmrKcalDay: row.bmrKcalDay,
+      idealWeightKg: row.idealWeightKg,
+      heartRateBpm: row.heartRateBpm,
+      metabolicAgeYears: row.metabolicAgeYears,
+      bodyTypeCode: row.bodyTypeCode,
+      bodyTypeName: row.bodyTypeName,
+      bodyScore: row.bodyScore,
+      impedance50khzOhm: row.impedance50khzOhm,
+      impedance250khzOhm: row.impedance250khzOhm,
+      impedanceRatio: row.impedanceRatio,
+      isOutlier: row.isOutlier,
+      note: row.note,
+      tags: tags,
+      frameCounter: row.frameCounter,
+      deviceTimestamp: row.deviceTimestamp,
+      rawPayload: row.rawPayload,
+    );
+  }
+}
