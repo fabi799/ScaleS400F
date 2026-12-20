@@ -4,6 +4,13 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+### Added (Fase 2 — Motor BLE Xiaomi S400 en Android)
+- Capa criptográfica y de protocolo S400 en **Dart puro** (`lib/domain/ble_protocol/`): `S400Crypto` (`HKDF-SHA256`, `HMAC-SHA256`, `AES-128-CCM` 4B tag), `MiBeaconS400Parser` (`0xFE95` / `0x6E16` dual `50 kHz` / `250 kHz`), `MiotProtocol` + `S400StoredRecord` (33 campos nativos `fw 2.1.1_0006`), `S400GattSession` (handshake Mi Home v2, CMTP live/final y backfill offline sin borrado) y `MeasurementDeduplicator`.
+- `AndroidBleS400Transport` aislado en `lib/platform/ble_android/` con máquina de estados BLE explícita, permisos Android 12+ (`AndroidManifest.xml`), modos *After-Weigh-In + Pasivo*, *Live GATT* y *Solo Pasivo*, backoff exponencial y limpieza GATT en `finally`.
+- Almacenamiento seguro de credenciales (`flutter_secure_storage`), captura global de errores y `DiagnosticLogger` con sanitización automática.
+- Pantallas de **Modo Pesaje Rápido** (`QuickWeighInScreen`), **Onboarding BLE** (`BleOnboardingScreen`) y **Visor de logs sanitizados** (`DiagnosticLogsScreen`).
+- 14 nuevos tests unitarios del protocolo BLE (25 tests totales en verde).
+
 ### Added (Fase 1 — MVP Base, Entorno y CI)
 - Repositorio público `https://github.com/fabi799/ScaleS400F` con licencia MIT y workflow `.github/workflows/ci.yml` fijado a Flutter `3.50.3` (`analyze-and-test`, `build-android`, `build-windows`).
 - Proyecto Flutter multiplataforma (`android` + `windows`) con `ScaleTransport` desacoplado (`MockScaleTransport` + `DesktopNoBleTransport`, cero dependencias BLE nativas en Windows).

@@ -1,6 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/logging/diagnostic_logger.dart';
+import '../../core/security/scale_credentials.dart';
+import '../../core/security/secure_credentials_store.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_backup_service.dart';
 import '../../data/repositories/measurement_repository.dart';
@@ -22,6 +25,36 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 final measurementRepositoryProvider = Provider<MeasurementRepository>((ref) {
   return MeasurementRepository(ref.watch(appDatabaseProvider));
 });
+
+final diagnosticLoggerProvider = Provider<DiagnosticLogger>((ref) {
+  return DiagnosticLogger(ref.watch(measurementRepositoryProvider));
+});
+
+final credentialsStoreProvider = Provider<SecureCredentialsStore>((ref) {
+  return FlutterSecureCredentialsStore();
+});
+
+class ScaleCredentialsNotifier extends AsyncNotifier<ScaleCredentials> {
+  @override
+  Future<ScaleCredentials> build() {
+    return ref.watch(credentialsStoreProvider).loadScaleCredentials();
+  }
+
+  Future<void> save(ScaleCredentials credentials) async {
+    await ref.read(credentialsStoreProvider).saveScaleCredentials(credentials);
+    state = AsyncData(credentials);
+  }
+
+  Future<void> clear() async {
+    await ref.read(credentialsStoreProvider).clearScaleCredentials();
+    state = const AsyncData(ScaleCredentials());
+  }
+}
+
+final scaleCredentialsProvider =
+    AsyncNotifierProvider<ScaleCredentialsNotifier, ScaleCredentials>(
+      ScaleCredentialsNotifier.new,
+    );
 
 final backupServiceProvider = Provider<DatabaseBackupService>((ref) {
   return DatabaseBackupService(ref.watch(appDatabaseProvider));
@@ -52,7 +85,7 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
 
 class SimulatorEnabledNotifier extends Notifier<bool> {
   @override
-  bool build() => true;
+  bool build() => !PlatformRegistry.isAndroid;
 
   void setEnabled(bool enabled) => state = enabled;
 }
@@ -64,10 +97,22 @@ final simulatorEnabledProvider =
 
 final scaleTransportProvider = Provider<ScaleTransport>((ref) {
   final useMock = ref.watch(simulatorEnabledProvider);
-  final transport = PlatformRegistry.createTransport(useMockSimulator: useMock);
+  final transport = PlatformRegistry.createTransport(
+    useMockSimulator: useMock,
+    credentialsStore: ref.watch(credentialsStoreProvider),
+    logger: ref.watch(diagnosticLoggerProvider),
+    calculator: ref.watch(bodyCompositionCalculatorProvider),
+  );
   ref.onDispose(transport.dispose);
   return transport;
 });
+
+final diagnosticLogsStreamProvider =
+    StreamProvider.family<List<DiagnosticLogEntry>, String?>((ref, category) {
+      return ref
+          .watch(measurementRepositoryProvider)
+          .watchDiagnosticLogs(category: category);
+    });
 
 /// Inicializa el perfil por defecto y siembra 12 meses de histórico demo
 /// la primera vez que la base de datos está vacía.

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scale_s400_local/core/security/secure_credentials_store.dart';
 import 'package:scale_s400_local/domain/models/user_profile.dart';
 import 'package:scale_s400_local/domain/transport/mock_scale_transport.dart';
 import 'package:scale_s400_local/features/shared/providers.dart';
@@ -29,6 +30,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          credentialsStoreProvider.overrideWithValue(
+            InMemoryCredentialsStore(),
+          ),
           activeProfileProvider.overrideWith((ref) => Stream.value(profile)),
           measurementsStreamProvider.overrideWith(
             (ref) => Stream.value(measurements),

@@ -9,7 +9,7 @@ Aplicación **local-first** multiplataforma en **Flutter (Dart)** para leer, ana
 ## Estado del Roadmap
 - [x] **Fase 0:** Auditoría BLE S400, arquitectura, ADRs y gobernanza ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DECISIONS.md](docs/DECISIONS.md)).
 - [x] **Fase 1 (MVP Base):** Núcleo local SQLite (`drift` WAL + backups rotativos), motor de composición corporal + rangos saludables, simulador de 12 meses + pesaje en vivo, Dashboard completo S400, gráficas interactivas y CI en GitHub Actions.
-- [ ] **Fase 2:** Motor BLE S400 real en Android (Dart puro + `AndroidBleS400Transport`).
+- [x] **Fase 2 (BLE Xiaomi S400):** Protocolo S400 en Dart puro (Pasivo `0xFE95 / 0x6E16` + GATT Mi Home v2 + MIoT `siid=9` de 33 campos), `AndroidBleS400Transport` aislado en Android, Modo Pesaje Rápido, Onboarding BLE y visor de logs sanitizados.
 - [ ] **Fase 3:** Importadores de histórico, LAN Sync Wi-Fi "Plus" (ADR-005), exportación `.xlsx`/`.csv` y Health Connect.
 - [ ] **Fase 4:** Calendario mensual, comparador, modo invitado, pulido pro y `release.yml`.
 

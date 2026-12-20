@@ -7,7 +7,7 @@ import '../history/history_screen.dart';
 import '../overview/overview_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shared/providers.dart';
-import '../weigh_in/simulated_weigh_in_dialog.dart';
+import '../weigh_in/quick_weigh_in_screen.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -34,12 +34,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     final profile = ref.read(activeProfileProvider).value;
     if (profile == null) return;
     final latest = ref.read(overviewSummaryProvider).latest;
-    await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => SimulatedWeighInDialog(
-        profile: profile,
-        referenceWeightKg: latest?.weightKg,
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => QuickWeighInScreen(
+          profile: profile,
+          referenceWeightKg: latest?.weightKg,
+        ),
       ),
     );
   }

@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/logging/diagnostic_logger.dart';
 import '../../core/logging/log_sanitizer.dart';
+import '../../domain/ble_protocol/measurement_deduplicator.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/user_profile.dart';
 import '../db/app_database.dart';
@@ -225,6 +227,45 @@ class MeasurementRepository {
             messageSanitized: Value(sanitizeLogMessage(message)),
           ),
         );
+  }
+
+  Stream<List<DiagnosticLogEntry>> watchDiagnosticLogs({String? category}) {
+    final q = _db.select(_db.diagnosticLogs)
+      ..orderBy([(t) => OrderingTerm.desc(t.timestampUtc)])
+      ..limit(200);
+    if (category != null && category.isNotEmpty) {
+      q.where((t) => t.category.equals(category));
+    }
+    return q.watch().map(
+      (rows) => rows
+          .map(
+            (r) => DiagnosticLogEntry(
+              id: r.id,
+              timestampUtc: r.timestampUtc.toUtc(),
+              category: r.category,
+              level: r.level,
+              messageSanitized: r.messageSanitized,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Future<void> clearDiagnosticLogs() async {
+    await _db.delete(_db.diagnosticLogs).go();
+  }
+
+  /// Guarda una medición aplicando deduplicación inteligente (ADR-003).
+  Future<DedupAction> upsertWithDeduplication(Measurement incoming) async {
+    final existing = await watchActiveMeasurements(incoming.userId).first;
+    const dedup = MeasurementDeduplicator();
+    final decision = dedup.evaluate(incoming: incoming, existing: existing);
+    if (decision.action == DedupAction.skipDuplicate ||
+        decision.measurement == null) {
+      return DedupAction.skipDuplicate;
+    }
+    await upsertMeasurement(decision.measurement!);
+    return decision.action;
   }
 
   MeasurementsCompanion _toCompanion(Measurement m) {

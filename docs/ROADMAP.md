@@ -41,7 +41,7 @@ Hoja de ruta incremental orientada a **MVP realista primero**: llegar rápidamen
 
 ---
 
-## Fase 2 — MVP Real en Android: Motor BLE Xiaomi S400
+## Fase 2 — MVP Real en Android: Motor BLE Xiaomi S400 *(COMPLETADA)*
 **Objetivo:** Sustituir a Xiaomi Home en el día a día capturando pesajes reales de la S400 desde Android.
 - **Prerrequisito del usuario:** Extraer `MAC`, `ble_key` (32 hex) y `login_token` (24 hex) con `Xiaomi-cloud-tokens-extractor` (tras exportar el histórico de Xiaomi Smart Home) y quitar la báscula de Xiaomi Home sin factory reset.
 - **Entregables:**

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/transport/mock_scale_transport.dart';
 import '../../platform/platform_registry.dart';
+import '../onboarding_ble/ble_onboarding_screen.dart';
 import '../shared/providers.dart';
+import 'diagnostic_logs_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, required this.onStartSimulatedWeighIn});
@@ -49,6 +51,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final themeMode = ref.watch(themeModeProvider);
     final simEnabled = ref.watch(simulatorEnabledProvider);
     final transport = ref.watch(scaleTransportProvider);
+    final creds = ref.watch(scaleCredentialsProvider).value;
 
     if (profile != null) {
       _syncFromProfile(profile);
@@ -227,6 +230,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 16),
               Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.bluetooth_searching),
+                      title: const Text(
+                        'Configurar Xiaomi S400 (Onboarding BLE)',
+                      ),
+                      subtitle: Text(
+                        creds != null && creds.hasValidMac
+                            ? 'MAC ${creds.maskedMac} · ${creds.captureMode.title}'
+                            : 'Guía paso a paso para MAC, ble_key y login_token (Android)',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const BleOnboardingScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      title: const Text('Visor de logs sanitizados'),
+                      subtitle: const Text(
+                        'Diagnóstico filtrable (BLE, Sync, Import, DB) con enmascaramiento de secretos',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DiagnosticLogsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -241,13 +286,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Text('Plataforma: ${PlatformRegistry.platformBadge}'),
                       const SizedBox(height: 4),
                       const Text(
-                        '• Fase 1 (activa): Núcleo SQLite WAL, Simulador 12M, Dashboard S400 y Gráficas.',
+                        '• Fase 1 (completada): SQLite WAL, Simulador 12M, Dashboard S400 y Gráficas.',
                       ),
                       const Text(
-                        '• Fase 2 (siguiente): Motor BLE real S400 solo en Android (Pasivo 0xFE95 + GATT After-Weigh-In).',
+                        '• Fase 2 (activa): Protocolo BLE S400 en Dart puro, AndroidBleS400Transport, Pesaje Rápido, Onboarding y Logs sanitizados.',
                       ),
                       const Text(
-                        '• Fase 3: Importador Xiaomi/CSV/XLSX, LAN Sync Wi-Fi "Plus" (ADR-005) y Health Connect.',
+                        '• Fase 3 (siguiente): Importador Xiaomi/CSV/XLSX, LAN Sync Wi-Fi "Plus" (ADR-005) y Health Connect.',
                       ),
                     ],
                   ),
