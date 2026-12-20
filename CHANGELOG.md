@@ -1,0 +1,16 @@
+# Changelog
+
+Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archivo siguiendo el formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico ([SemVer](https://semver.org/)).
+
+## [Unreleased]
+
+### Added (Fase 0 — Auditoría, Arquitectura y Gobernanza)
+- Auditoría completa de los 9 repositorios de referencia en `./repos_referencia/` y verificación de sus licencias reales (`Apache-2.0`, `MIT`, `GPL-3.0`, sin `LICENSE`).
+- Especificación técnica completa del protocolo BLE Xiaomi S400 (`MJTZC01YM` / `yunmai.scales.ms104`, fw `2.1.1_0006`) en `docs/ARCHITECTURE.md`: Nivel 1 Pasivo MiBeacon `0xFE95` / `0x6E16`, Nivel 2 GATT autenticado Mi Home v2, MIoT `siid=9` (33 campos nativos), modo recomendado **After-Weigh-In + Pasivo** y máquina de estados BLE Android-only.
+- Diseño del modelo de datos local-first en SQLite (`drift` WAL), `sync_outbox`, backups rotativos y nomenclatura explícita de impedancia dual (`impedance_50khz_ohm` / `impedance_250khz_ohm`).
+- Registro de decisiones de arquitectura (ADR-001 a ADR-009) en `docs/DECISIONS.md`, incluyendo evaluación crítica de sincronización y propuesta **LAN Sync Wi-Fi "Plus"** con comparativa de alternativas (pendiente de confirmación).
+- Auditoría y guía de CI/CD en `docs/GITHUB_ACTIONS.md` (documentando 3 correcciones necesarias en `templates/github_workflows/release.yml`, política de GitHub Secrets y verificación de `.gitignore`).
+- Hoja de ruta detallada de Fases 0–4 en `docs/ROADMAP.md` y reglas operativas del workspace en `.agent/rules/project-rules.md`.
+
+### Changed (Fase 0)
+- Actualización de `AGENTS.md`, `HANDOFF.md` y `REPOSITORIOS_REFERENCIA.md` con los hallazgos verificados de Fase 0 y prerrequisitos del entorno local.

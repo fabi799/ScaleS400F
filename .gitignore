@@ -1,0 +1,102 @@
+# ==============================================================================
+# .gitignore — ScaleS400 Local (Flutter: Android BLE + Windows Analytics)
+# ==============================================================================
+
+# --- 1. Repositorios de referencia externos (NUNCA subir al repo propio) ---
+repos_referencia/
+
+# --- 2. Secretos, credenciales, claves BLE, PATs y firma ---
+.env
+.env.*
+!.env.example
+credentials.json
+client_secret*.json
+service_account*.json
+google-services.json
+GoogleService-Info.plist
+key.properties
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*ble_key*
+*login_token*
+*github_pat*
+*sync_secret*
+*lan_token*
+*.scales400sync
+secrets/
+
+# --- 3. Datos personales de salud, bases de datos locales y logs BLE ---
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.blelog
+logs/
+exports/
+backups/
+*.csv
+*.xlsx
+# Permitir fixtures sinteticos de pruebas unitarias
+!test/fixtures/**
+
+# --- 4. Flutter / Dart ---
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+*.log
+*.iml
+*.ipr
+*.iws
+
+# --- 5. Android / Gradle ---
+android/.gradle/
+android/captures/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/**/GeneratedPluginRegistrant.java
+android/**/GeneratedPluginRegistrant.kt
+*.apk
+*.aab
+
+# --- 6. Windows / CMake / Visual Studio ---
+windows/flutter/ephemeral/
+.vs/
+*.user
+*.suo
+*.sln.docstates
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.msi
+*.msix
+
+# --- 7. Python (por si se ejecutan scripts auxiliares o extractor local) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- 8. IDEs y Sistema Operativo ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.tmp
