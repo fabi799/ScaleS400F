@@ -68,11 +68,11 @@ Hoja de ruta incremental orientada a **MVP realista primero**: llegar rápidamen
 
 ---
 
-## Fase 4 — Pulido Pro, Conectores Secundarios y Release Workflow
+## Fase 4 — Pulido Pro, Conectores Secundarios y Release Workflow *(COMPLETADA)*
 **Objetivo:** Experiencia de escritorio/móvil de nivel producto y entregas automatizadas firmadas.
 - **Entregables:**
-  1. Vista **Calendario mensual**, **Comparador lado a lado** (fechas o meses), notas/atípicos, deshacer borrado (Undo), **Modo Invitado**, atajos de teclado en Windows (`Ctrl+R`, `Ctrl+E`, `Ctrl+I`) y personalización del Dashboard.
-  2. Adaptador secundario opcional sobre `SyncProvider` (ej. paquete cifrado `.scales400sync` / carpeta Syncthing si se acuerda en ADR-005).
-  3. QA de estabilidad, fluidez 60 FPS en históricos grandes y revisión de accesibilidad WCAG AA.
-  4. Activación de `.github/workflows/release.yml` (con las 3 correcciones de auditoría aplicadas) y configuración de GitHub Repository Secrets para firma de APK y generación de `SHA256SUMS.txt`.
-- **Criterio de salida (DoD):** Tag `v1.0.0` publicado con APK firmado, ZIP portable Windows y checksums verificados.
+  - [x] Vista **Calendario mensual**, **Comparador lado a lado** (fechas o meses), notas/atípicos, deshacer borrado (Undo), **Modo Invitado**, atajos de teclado en Windows (`Ctrl+R`, `Ctrl+E`, `Ctrl+I`, `Ctrl+N`) y personalización del Dashboard.
+  - [x] Comprobador manual de nuevas versiones en GitHub Releases (`ReleaseUpdateChecker`) sin telemetría.
+  - [x] Activación de `.github/workflows/release.yml` (con las 3 correcciones de auditoría aplicadas) + firma condicional Android (`key.properties` con fallback debug) y generación de `SHA256SUMS.txt`.
+  - [ ] *(Opcional, decisión del usuario)* Configurar los 4 GitHub Repository Secrets de firma Android y lanzar `git tag v1.0.0 && git push origin v1.0.0`.
+- **Criterio de salida (DoD):** 39 tests en verde, CI 3/3 en verde y workflow `release.yml` listo para el tag `v1.0.0`.

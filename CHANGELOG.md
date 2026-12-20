@@ -4,6 +4,18 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+### Added (Fase 4 — Pulido Pro, Calendario Mensual, Comparador, Modo Invitado y Release Workflow)
+- **Vista Calendario mensual (`CalendarHistoryView`):** cuadrícula mensual de 7 columnas integrada en `HistoryScreen` (`Lista | Calendario | Comparador`) con peso medio por día e inspector diario.
+- **Comparador lado a lado (`ComparisonView` + `ComparisonEngine`):** comparación de dos fechas/pesajes concretos o dos meses completos (promedios limpios excluyendo atípicos y eliminados) con deltas de todas las métricas.
+- **Modo Invitado (`QuickWeighInScreen`):** pesaje puntual para terceros con perfil temporal (sexo, altura, edad) y resumen en diálogo sin persistencia en SQLite ni subida a Health Connect.
+- **Personalización del Dashboard (`OverviewScreen` + `DashboardCustomizationNotifier`):** hoja de configuración para mostrar/ocultar métricas y la barra de objetivos del Dashboard Hoy.
+- **Atajos de teclado en Windows (`AppShell`):** `Ctrl+R` (LAN Sync), `Ctrl+E` (Exportación rápida Excel `.xlsx`), `Ctrl+I` (Importar/Exportar) y `Ctrl+N` (Pesaje rápido) con leyenda integrada en `NavigationRail`.
+- **Comprobador manual de actualizaciones (`ReleaseUpdateChecker`):** botón bajo demanda en Ajustes para consultar nuevas versiones en GitHub Releases (`fabi799/ScaleS400F`) sin telemetría ni procesos en segundo plano.
+- **Release automatizado (`.github/workflows/release.yml` + `android/app/build.gradle.kts`):** activación del workflow de releases con Flutter `3.50.3`, correcciones de auditoría (`RELEASE_VERSION`, mínimo privilegio `permissions`, comprobación `ANDROID_KEYSTORE_BASE64`), firma condicional con `key.properties` (fallback a debug) y generación de `SHA256SUMS.txt`.
+- 6 nuevos tests unitarios (`comparison_engine_test.dart` y `release_update_checker_test.dart`, **39 tests totales en verde**).
+
 ### Added (Fase 3 — Importadores, LAN Sync Wi-Fi "Plus", Exportación y Health Connect)
 - **LAN Sync Wi-Fi "Plus" (ADR-005):** `LanSyncCrypto` (cifrado AEAD `AES-256-GCM` + `HKDF-SHA256` + anti-replay), `DeterministicMergeEngine` (LWW + *soft deletes* + dedup semántica), `LanSyncServer` (Windows HTTP puerto `41401` + UDP `41400` + QR), `LanSyncClient` (triple descubrimiento IP cacheada + UDP + mDNS + `POST /sync` incremental), `LanSyncScreen` y `QrPairingScannerScreen`.
 - **Importadores de histórico (`HistoryImporter`):** `XiaomiExportImporter` (`.csv` / `.json`), `UniversalSpreadsheetImporter` (`.csv` europeo `;`/`,` y `.xlsx` + plantilla descargable), `ImportOrchestrator` con previsualización y backup SQLite automático previo.

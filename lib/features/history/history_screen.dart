@@ -7,6 +7,17 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/user_profile.dart';
 import '../shared/providers.dart';
+import 'calendar_history_view.dart';
+import 'comparison_view.dart';
+
+enum _HistorySubView {
+  list('Lista'),
+  calendar('Calendario'),
+  compare('Comparador');
+
+  const _HistorySubView(this.label);
+  final String label;
+}
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -18,6 +29,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   String? _tagFilter;
   CaptureSource? _sourceFilter;
+  _HistorySubView _subView = _HistorySubView.list;
 
   @override
   Widget build(BuildContext context) {
@@ -38,37 +50,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Row(
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilterChip(
-                      label: const Text('Todas'),
-                      selected: _tagFilter == null && _sourceFilter == null,
-                      onSelected: (_) => setState(() {
-                        _tagFilter = null;
-                        _sourceFilter = null;
-                      }),
-                    ),
-                    for (final tag in ['Ayunas', 'Post-entreno', 'Post-comida'])
-                      FilterChip(
-                        label: Text(tag),
-                        selected: _tagFilter == tag,
-                        onSelected: (sel) =>
-                            setState(() => _tagFilter = sel ? tag : null),
-                      ),
-                    FilterChip(
-                      label: const Text('Manual'),
-                      selected: _sourceFilter == CaptureSource.manual,
-                      onSelected: (sel) => setState(
-                        () => _sourceFilter = sel ? CaptureSource.manual : null,
-                      ),
-                    ),
-                  ],
-                ),
+              SegmentedButton<_HistorySubView>(
+                segments: _HistorySubView.values
+                    .map((v) => ButtonSegment(value: v, label: Text(v.label)))
+                    .toList(),
+                selected: {_subView},
+                onSelectionChanged: (sel) =>
+                    setState(() => _subView = sel.first),
               ),
               if (profile != null)
                 FilledButton.tonalIcon(
@@ -79,47 +73,87 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ],
           ),
         ),
-        Expanded(
-          child: filtered.isEmpty
-              ? Center(
-                  child: Text(
-                    'No hay registros que coincidan con el filtro.',
-                    style: theme.textTheme.bodyMedium,
+        if (_subView == _HistorySubView.list) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilterChip(
+                    label: const Text('Todas'),
+                    selected: _tagFilter == null && _sourceFilter == null,
+                    onSelected: (_) => setState(() {
+                      _tagFilter = null;
+                      _sourceFilter = null;
+                    }),
                   ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final m = filtered[index];
-                    return _HistoryRowCard(
-                      measurement: m,
-                      onToggleOutlier: () async {
-                        await ref
-                            .read(measurementRepositoryProvider)
-                            .toggleOutlier(m.uuid, isOutlier: !m.isOutlier);
-                      },
-                      onDelete: () async {
-                        final repo = ref.read(measurementRepositoryProvider);
-                        await repo.softDeleteMeasurement(m.uuid);
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Pesaje de ${m.weightKg.toStringAsFixed(1)} kg eliminado',
+                  for (final tag in ['Ayunas', 'Post-entreno', 'Post-comida'])
+                    FilterChip(
+                      label: Text(tag),
+                      selected: _tagFilter == tag,
+                      onSelected: (sel) =>
+                          setState(() => _tagFilter = sel ? tag : null),
+                    ),
+                  FilterChip(
+                    label: const Text('Manual'),
+                    selected: _sourceFilter == CaptureSource.manual,
+                    onSelected: (sel) => setState(
+                      () => _sourceFilter = sel ? CaptureSource.manual : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Text(
+                      'No hay registros que coincidan con el filtro.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final m = filtered[index];
+                      return _HistoryRowCard(
+                        measurement: m,
+                        onToggleOutlier: () async {
+                          await ref
+                              .read(measurementRepositoryProvider)
+                              .toggleOutlier(m.uuid, isOutlier: !m.isOutlier);
+                        },
+                        onDelete: () async {
+                          final repo = ref.read(measurementRepositoryProvider);
+                          await repo.softDeleteMeasurement(m.uuid);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Pesaje de ${m.weightKg.toStringAsFixed(1)} kg eliminado',
+                              ),
+                              action: SnackBarAction(
+                                label: 'Deshacer',
+                                onPressed: () =>
+                                    repo.restoreMeasurement(m.uuid),
+                              ),
                             ),
-                            action: SnackBarAction(
-                              label: 'Deshacer',
-                              onPressed: () => repo.restoreMeasurement(m.uuid),
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-        ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ] else if (_subView == _HistorySubView.calendar)
+          Expanded(child: CalendarHistoryView(measurements: measurements))
+        else
+          Expanded(child: ComparisonView(measurements: measurements)),
       ],
     );
   }

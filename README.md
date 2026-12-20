@@ -11,7 +11,7 @@ Aplicación **local-first** multiplataforma en **Flutter (Dart)** para leer, ana
 - [x] **Fase 1 (MVP Base):** Núcleo local SQLite (`drift` WAL + backups rotativos), motor de composición corporal + rangos saludables, simulador de 12 meses + pesaje en vivo, Dashboard completo S400, gráficas interactivas y CI en GitHub Actions.
 - [x] **Fase 2 (BLE Xiaomi S400):** Protocolo S400 en Dart puro (Pasivo `0xFE95 / 0x6E16` + GATT Mi Home v2 + MIoT `siid=9` de 33 campos), `AndroidBleS400Transport` aislado en Android, Modo Pesaje Rápido, Onboarding BLE y visor de logs sanitizados.
 - [x] **Fase 3 (Migración, Sync y Salud):** Importadores Xiaomi/CSV/XLSX con backup automático previo, **LAN Sync Wi-Fi "Plus"** (ADR-005: HTTP `41401`, UDP `41400`, mDNS, QR y AEAD `AES-256-GCM`), exportación `.xlsx`/`.csv` y Android Health Connect (puente a Huawei Health).
-- [ ] **Fase 4:** Calendario mensual, comparador, modo invitado, pulido pro y `release.yml`.
+- [x] **Fase 4 (v1.0.0):** Calendario mensual, comparador fecha/mes, modo invitado, personalización del Dashboard, atajos de teclado en Windows (`Ctrl+R`, `Ctrl+E`, `Ctrl+I`, `Ctrl+N`), comprobador manual de actualizaciones en GitHub Releases y `.github/workflows/release.yml`.
 
 ## Desarrollo Local
 ```powershell

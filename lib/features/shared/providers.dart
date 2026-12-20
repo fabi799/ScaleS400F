@@ -4,16 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/logging/diagnostic_logger.dart';
 import '../../core/security/scale_credentials.dart';
 import '../../core/security/secure_credentials_store.dart';
+import '../../core/updates/release_update_checker.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_backup_service.dart';
 import '../../data/export/data_exporter.dart';
 import '../../data/repositories/measurement_repository.dart';
 import '../../domain/analytics/analytics_engine.dart';
+import '../../domain/analytics/comparison_engine.dart';
 import '../../domain/body_composition/body_composition_calculator.dart';
 import '../../domain/body_composition/healthy_ranges.dart';
 import '../../domain/health/external_health_gateway.dart';
 import '../../domain/importers/import_orchestrator.dart';
 import '../../domain/models/measurement.dart';
+import '../../domain/models/metric_definition.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/sync/sync_models.dart';
 import '../../domain/transport/mock_scale_transport.dart';
@@ -122,6 +125,64 @@ final healthAutoSyncEnabledProvider =
 final analyticsEngineProvider = Provider<AnalyticsEngine>((ref) {
   return const AnalyticsEngine();
 });
+
+final comparisonEngineProvider = Provider<ComparisonEngine>((ref) {
+  return const ComparisonEngine();
+});
+
+final releaseUpdateCheckerProvider = Provider<ReleaseUpdateChecker>((ref) {
+  return const ReleaseUpdateChecker();
+});
+
+class DashboardCustomizationState {
+  const DashboardCustomizationState({
+    this.hiddenMetricIds = const {},
+    this.showHeroGoals = true,
+  });
+
+  final Set<MetricId> hiddenMetricIds;
+  final bool showHeroGoals;
+
+  DashboardCustomizationState copyWith({
+    Set<MetricId>? hiddenMetricIds,
+    bool? showHeroGoals,
+  }) {
+    return DashboardCustomizationState(
+      hiddenMetricIds: hiddenMetricIds ?? this.hiddenMetricIds,
+      showHeroGoals: showHeroGoals ?? this.showHeroGoals,
+    );
+  }
+}
+
+class DashboardCustomizationNotifier
+    extends Notifier<DashboardCustomizationState> {
+  @override
+  DashboardCustomizationState build() => const DashboardCustomizationState();
+
+  void toggleMetric(MetricId id) {
+    final next = Set<MetricId>.from(state.hiddenMetricIds);
+    if (next.contains(id)) {
+      next.remove(id);
+    } else {
+      next.add(id);
+    }
+    state = state.copyWith(hiddenMetricIds: next);
+  }
+
+  void setShowHeroGoals(bool show) {
+    state = state.copyWith(showHeroGoals: show);
+  }
+
+  void resetAll() {
+    state = const DashboardCustomizationState();
+  }
+}
+
+final dashboardCustomizationProvider =
+    NotifierProvider<
+      DashboardCustomizationNotifier,
+      DashboardCustomizationState
+    >(DashboardCustomizationNotifier.new);
 
 final bodyCompositionCalculatorProvider = Provider<BodyCompositionCalculator>(
   (ref) => const BodyCompositionCalculator(),

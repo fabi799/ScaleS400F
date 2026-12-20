@@ -1,12 +1,15 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../platform/platform_registry.dart';
 import '../charts/charts_screen.dart';
 import '../history/history_screen.dart';
+import '../import_export/import_export_screen.dart';
 import '../overview/overview_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shared/providers.dart';
+import '../sync/lan_sync_screen.dart';
 import '../weigh_in/quick_weigh_in_screen.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -44,6 +47,41 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  Future<void> _openLanSync() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const LanSyncScreen()));
+  }
+
+  Future<void> _openImportExport() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ImportExportScreen()));
+  }
+
+  Future<void> _quickExportExcel() async {
+    final measurements = ref.read(measurementsStreamProvider).value ?? const [];
+    if (measurements.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay mediciones para exportar.')),
+      );
+      return;
+    }
+    try {
+      final path = await ref
+          .read(dataExporterProvider)
+          .saveXlsxToDocuments(measurements);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Excel (.xlsx) exportado en: $path')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error al exportar Excel: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= 840;
@@ -57,66 +95,108 @@ class _AppShellState extends ConsumerState<AppShell> {
     ];
 
     if (isWide) {
-      return Scaffold(
-        body: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-              extended: MediaQuery.sizeOf(context).width >= 1180,
-              leading: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+      final extended = MediaQuery.sizeOf(context).width >= 1180;
+      return CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.keyR, control: true):
+              _openLanSync,
+          const SingleActivator(LogicalKeyboardKey.keyE, control: true):
+              _quickExportExcel,
+          const SingleActivator(LogicalKeyboardKey.keyI, control: true):
+              _openImportExport,
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+              _launchSimulatedWeighIn,
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            body: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: (i) =>
+                      setState(() => _selectedIndex = i),
+                  extended: extended,
+                  leading: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.monitor_weight,
-                          color: theme.colorScheme.primary,
-                          size: 26,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.monitor_weight,
+                              color: theme.colorScheme.primary,
+                              size: 26,
+                            ),
+                            if (extended) ...[
+                              const SizedBox(width: 10),
+                              Text(
+                                'ScaleS400F',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (MediaQuery.sizeOf(context).width >= 1180) ...[
-                          const SizedBox(width: 10),
+                        if (extended) ...[
+                          const SizedBox(height: 6),
                           Text(
-                            'ScaleS400F',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
+                            PlatformRegistry.platformBadge,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.6,
+                              ),
                             ),
                           ),
                         ],
                       ],
                     ),
-                    if (MediaQuery.sizeOf(context).width >= 1180) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        PlatformRegistry.platformBadge,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
+                  ),
+                  trailing: extended
+                      ? Expanded(
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                12,
+                                12,
+                                12,
+                                16,
+                              ),
+                              child: Text(
+                                'Ctrl+R Sync · Ctrl+E Excel\n'
+                                'Ctrl+I Importar · Ctrl+N Pesaje',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurface.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
                           ),
+                        )
+                      : null,
+                  destinations: _destinations
+                      .map(
+                        (d) => NavigationRailDestination(
+                          icon: Icon(d.icon),
+                          selectedIcon: Icon(d.active),
+                          label: Text(d.label),
                         ),
-                      ),
-                    ],
-                  ],
+                      )
+                      .toList(),
                 ),
-              ),
-              destinations: _destinations
-                  .map(
-                    (d) => NavigationRailDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.active),
-                      label: Text(d.label),
-                    ),
-                  )
-                  .toList(),
+                const VerticalDivider(width: 1),
+                Expanded(
+                  child: IndexedStack(index: _selectedIndex, children: pages),
+                ),
+              ],
             ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: IndexedStack(index: _selectedIndex, children: pages),
-            ),
-          ],
+          ),
         ),
       );
     }

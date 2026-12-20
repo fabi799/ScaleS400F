@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/updates/release_update_checker.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/transport/mock_scale_transport.dart';
 import '../../platform/platform_registry.dart';
@@ -349,10 +350,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         '• Fase 2 (completada): Protocolo BLE S400 en Dart puro, AndroidBleS400Transport, Pesaje Rápido, Onboarding y Logs sanitizados.',
                       ),
                       const Text(
-                        '• Fase 3 (activa): Importador Xiaomi/CSV/XLSX, LAN Sync Wi-Fi "Plus" (ADR-005), exportación Excel/CSV y Android Health Connect.',
+                        '• Fase 3 (completada): Importador Xiaomi/CSV/XLSX, LAN Sync Wi-Fi "Plus" (ADR-005), exportación Excel/CSV y Android Health Connect.',
                       ),
                       const Text(
-                        '• Fase 4 (siguiente): Calendario mensual, comparador, modo invitado, pulido pro y release.yml.',
+                        '• Fase 4 (completada): Calendario mensual, comparador lado a lado, modo invitado, atajos Windows, personalización y release.yml.',
+                      ),
+                      const SizedBox(height: 14),
+                      const Divider(),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Versión v${ReleaseUpdateChecker.currentAppVersion} · GitHub Releases (${ReleaseUpdateChecker.repoSlug})',
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _checkUpdates,
+                            icon: const Icon(Icons.system_update_alt_outlined),
+                            label: const Text('Buscar actualizaciones'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -408,6 +426,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         SnackBar(
           content: Text('${items.length} pesajes sintéticos cargados (12M).'),
         ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _checkUpdates() async {
+    setState(() => _busy = true);
+    try {
+      final info = await ref
+          .read(releaseUpdateCheckerProvider)
+          .checkLatestRelease();
+      if (!mounted) return;
+      final msg = info.hasUpdate
+          ? 'Nueva versión disponible: ${info.latestVersion} (${info.releaseUrl})'
+          : (info.notesSummary ??
+                'Ya estás en la última versión (${info.currentVersion}).');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo consultar GitHub Releases: $e')),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

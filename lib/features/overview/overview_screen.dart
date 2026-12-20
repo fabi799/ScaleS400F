@@ -22,6 +22,7 @@ class OverviewScreen extends ConsumerWidget {
     final profileAsync = ref.watch(activeProfileProvider);
     final measurementsAsync = ref.watch(measurementsStreamProvider);
     final summary = ref.watch(overviewSummaryProvider);
+    final customization = ref.watch(dashboardCustomizationProvider);
 
     return profileAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -79,66 +80,86 @@ class OverviewScreen extends ConsumerWidget {
                       _HeroOverviewCard(
                         summary: summary,
                         profile: profile,
+                        showGoals: customization.showHeroGoals,
                         onStartSimulatedWeighIn: onStartSimulatedWeighIn,
+                        onCustomizeDashboard: () =>
+                            _openCustomizeSheet(context, ref),
                       ),
                       const SizedBox(height: 24),
                       for (final category in MetricCategory.values) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                category.label,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              Text(
-                                '(pulsa cualquier tarjeta para detalle)',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.55),
-                                    ),
-                              ),
-                            ],
+                        if (allMetricDefinitions
+                            .where(
+                              (d) =>
+                                  d.category == category &&
+                                  !customization.hiddenMetricIds.contains(d.id),
+                            )
+                            .isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  category.label,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                Text(
+                                  '(pulsa cualquier tarjeta para detalle)',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.55),
+                                      ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: crossAxisCount,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                                childAspectRatio: isWide ? 1.85 : 1.55,
-                              ),
-                          itemCount: allMetricDefinitions
-                              .where((d) => d.category == category)
-                              .length,
-                          itemBuilder: (context, index) {
-                            final def = allMetricDefinitions
-                                .where((d) => d.category == category)
-                                .elementAt(index);
-                            return _MetricCard(
-                              definition: def,
-                              latest: latest,
-                              profile: profile,
-                              onTap: () => _openDetail(
-                                context,
-                                def,
-                                profile,
-                                measurements,
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 24),
+                          Builder(
+                            builder: (context) {
+                              final visibleDefs = allMetricDefinitions
+                                  .where(
+                                    (d) =>
+                                        d.category == category &&
+                                        !customization.hiddenMetricIds.contains(
+                                          d.id,
+                                        ),
+                                  )
+                                  .toList();
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      crossAxisSpacing: 12,
+                                      mainAxisSpacing: 12,
+                                      childAspectRatio: isWide ? 1.85 : 1.55,
+                                    ),
+                                itemCount: visibleDefs.length,
+                                itemBuilder: (context, index) {
+                                  final def = visibleDefs[index];
+                                  return _MetricCard(
+                                    definition: def,
+                                    latest: latest,
+                                    profile: profile,
+                                    onTap: () => _openDetail(
+                                      context,
+                                      def,
+                                      profile,
+                                      measurements,
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 24),
+                        ],
                       ],
                     ]),
                   ),
@@ -148,6 +169,69 @@ class OverviewScreen extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+
+  void _openCustomizeSheet(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (_) => Consumer(
+        builder: (ctx, innerRef, _) {
+          final state = innerRef.watch(dashboardCustomizationProvider);
+          final notifier = innerRef.read(
+            dashboardCustomizationProvider.notifier,
+          );
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Personalizar Dashboard',
+                      style: Theme.of(ctx).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: notifier.resetAll,
+                      child: const Text('Restaurar todo'),
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mostrar barras de objetivos'),
+                  value: state.showHeroGoals,
+                  onChanged: notifier.setShowHeroGoals,
+                ),
+                const Divider(),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final def in allMetricDefinitions)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(def.title),
+                          subtitle: Text(def.category.label),
+                          value: !state.hiddenMetricIds.contains(def.id),
+                          onChanged: (_) => notifier.toggleMetric(def.id),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -175,12 +259,16 @@ class _HeroOverviewCard extends StatelessWidget {
   const _HeroOverviewCard({
     required this.summary,
     required this.profile,
+    required this.showGoals,
     required this.onStartSimulatedWeighIn,
+    required this.onCustomizeDashboard,
   });
 
   final OverviewSummary summary;
   final UserProfile profile;
+  final bool showGoals;
   final VoidCallback onStartSimulatedWeighIn;
+  final VoidCallback onCustomizeDashboard;
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +348,12 @@ class _HeroOverviewCard extends StatelessWidget {
                     FilledButton.tonalIcon(
                       onPressed: onStartSimulatedWeighIn,
                       icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Pesaje simulado'),
+                      label: const Text('Pesaje'),
+                    ),
+                    IconButton(
+                      tooltip: 'Personalizar Dashboard',
+                      onPressed: onCustomizeDashboard,
+                      icon: const Icon(Icons.tune_outlined),
                     ),
                   ],
                 ),
@@ -307,8 +400,9 @@ class _HeroOverviewCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (profile.targetWeightKg != null ||
-                profile.targetFatPercent != null) ...[
+            if (showGoals &&
+                (profile.targetWeightKg != null ||
+                    profile.targetFatPercent != null)) ...[
               const SizedBox(height: 18),
               const Divider(),
               const SizedBox(height: 12),

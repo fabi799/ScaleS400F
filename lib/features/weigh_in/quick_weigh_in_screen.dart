@@ -41,6 +41,10 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
   bool _saving = false;
   bool _backfilling = false;
   bool _hapticPlayed = false;
+  bool _guestMode = false;
+  Sex _guestSex = Sex.male;
+  int _guestHeightCm = 175;
+  int _guestAgeYears = 30;
 
   @override
   void initState() {
@@ -99,11 +103,71 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
     setState(() => _saving = true);
     try {
       final transport = ref.read(scaleTransportProvider);
+      final activeProfile = _guestMode
+          ? UserProfile(
+              uuid: 'guest-temp',
+              name: 'Invitado',
+              sex: _guestSex,
+              birthDate: DateTime.utc(
+                DateTime.now().year - _guestAgeYears,
+                1,
+                1,
+              ),
+              heightCm: _guestHeightCm,
+              isGuest: true,
+              updatedAtUtc: DateTime.now().toUtc(),
+            )
+          : widget.profile;
+
       final m = await transport.finalizeWeighIn(
-        profile: widget.profile,
+        profile: activeProfile,
         finalWeightKg: r.weightKg,
         tags: [_selectedTag],
       );
+
+      // Modo Invitado: mostrar evaluación completa sin guardar en SQLite
+      if (_guestMode) {
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Resultado Modo Invitado'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Peso: ${m.weightKg.toStringAsFixed(1)} kg'),
+                if (m.bmi != null) Text('IMC: ${m.bmi!.toStringAsFixed(1)}'),
+                if (m.fatPercent != null)
+                  Text('Grasa corporal: ${m.fatPercent!.toStringAsFixed(1)} %'),
+                if (m.muscleMassKg != null)
+                  Text(
+                    'Masa muscular: ${m.muscleMassKg!.toStringAsFixed(1)} kg',
+                  ),
+                if (m.waterPercent != null)
+                  Text(
+                    'Agua corporal: ${m.waterPercent!.toStringAsFixed(1)} %',
+                  ),
+                if (m.bodyScore != null) Text('Body Score: ${m.bodyScore}/100'),
+                const SizedBox(height: 10),
+                const Text(
+                  'No se ha guardado en tu historial ni en Health Connect.',
+                  style: TextStyle(fontStyle: FontStyle.italic),
+                ),
+              ],
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cerrar sin guardar'),
+              ),
+            ],
+          ),
+        );
+        if (mounted) Navigator.of(context).pop(false);
+        return;
+      }
+
       final action = await ref
           .read(measurementRepositoryProvider)
           .upsertWithDeduplication(m);
@@ -318,12 +382,79 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
                           .toList(),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Modo Invitado (no guarda en tu historial)',
+                    ),
+                    value: _guestMode,
+                    onChanged: (v) => setState(() => _guestMode = v),
+                  ),
+                  if (_guestMode) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Hombre'),
+                          selected: _guestSex == Sex.male,
+                          onSelected: (_) =>
+                              setState(() => _guestSex = Sex.male),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Mujer'),
+                          selected: _guestSex == Sex.female,
+                          onSelected: (_) =>
+                              setState(() => _guestSex = Sex.female),
+                        ),
+                        Text(
+                          'Altura: $_guestHeightCm cm · Edad: $_guestAgeYears',
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            min: 140,
+                            max: 210,
+                            divisions: 70,
+                            value: _guestHeightCm.toDouble(),
+                            label: '$_guestHeightCm cm',
+                            onChanged: (v) =>
+                                setState(() => _guestHeightCm = v.round()),
+                          ),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            min: 14,
+                            max: 85,
+                            divisions: 71,
+                            value: _guestAgeYears.toDouble(),
+                            label: '$_guestAgeYears años',
+                            onChanged: (v) =>
+                                setState(() => _guestAgeYears = v.round()),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: stable && !_saving ? _saveCurrentReading : null,
-                    icon: const Icon(Icons.check_circle_outline),
+                    icon: Icon(
+                      _guestMode
+                          ? Icons.visibility_outlined
+                          : Icons.check_circle_outline,
+                    ),
                     label: Text(
-                      _saving ? 'Guardando...' : 'Confirmar y guardar pesaje',
+                      _saving
+                          ? 'Procesando...'
+                          : (_guestMode
+                                ? 'Ver resultado invitado (sin guardar)'
+                                : 'Confirmar y guardar pesaje'),
                     ),
                   ),
                   if (isRealAndroidBle) ...[
