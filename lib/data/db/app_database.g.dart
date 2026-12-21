@@ -4761,6 +4761,636 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 }
 
+class $BodyTapeMeasurementsTable extends BodyTapeMeasurements
+    with TableInfo<$BodyTapeMeasurementsTable, BodyTapeMeasurementRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BodyTapeMeasurementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES user_profiles (uuid)',
+    ),
+  );
+  static const VerificationMeta _measuredAtUtcMeta = const VerificationMeta(
+    'measuredAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> measuredAtUtc =
+      GeneratedColumn<DateTime>(
+        'measured_at_utc',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _updatedAtUtcMeta = const VerificationMeta(
+    'updatedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAtUtc = GeneratedColumn<DateTime>(
+    'updated_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtUtcMeta = const VerificationMeta(
+    'deletedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAtUtc = GeneratedColumn<DateTime>(
+    'deleted_at_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _chestCmMeta = const VerificationMeta(
+    'chestCm',
+  );
+  @override
+  late final GeneratedColumn<double> chestCm = GeneratedColumn<double>(
+    'chest_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _waistCmMeta = const VerificationMeta(
+    'waistCm',
+  );
+  @override
+  late final GeneratedColumn<double> waistCm = GeneratedColumn<double>(
+    'waist_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _hipsCmMeta = const VerificationMeta('hipsCm');
+  @override
+  late final GeneratedColumn<double> hipsCm = GeneratedColumn<double>(
+    'hips_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _thighCmMeta = const VerificationMeta(
+    'thighCm',
+  );
+  @override
+  late final GeneratedColumn<double> thighCm = GeneratedColumn<double>(
+    'thigh_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    uuid,
+    userId,
+    measuredAtUtc,
+    updatedAtUtc,
+    deletedAtUtc,
+    chestCm,
+    waistCm,
+    hipsCm,
+    thighCm,
+    note,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'body_tape_measurements';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BodyTapeMeasurementRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uuidMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('measured_at_utc')) {
+      context.handle(
+        _measuredAtUtcMeta,
+        measuredAtUtc.isAcceptableOrUnknown(
+          data['measured_at_utc']!,
+          _measuredAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_measuredAtUtcMeta);
+    }
+    if (data.containsKey('updated_at_utc')) {
+      context.handle(
+        _updatedAtUtcMeta,
+        updatedAtUtc.isAcceptableOrUnknown(
+          data['updated_at_utc']!,
+          _updatedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtUtcMeta);
+    }
+    if (data.containsKey('deleted_at_utc')) {
+      context.handle(
+        _deletedAtUtcMeta,
+        deletedAtUtc.isAcceptableOrUnknown(
+          data['deleted_at_utc']!,
+          _deletedAtUtcMeta,
+        ),
+      );
+    }
+    if (data.containsKey('chest_cm')) {
+      context.handle(
+        _chestCmMeta,
+        chestCm.isAcceptableOrUnknown(data['chest_cm']!, _chestCmMeta),
+      );
+    }
+    if (data.containsKey('waist_cm')) {
+      context.handle(
+        _waistCmMeta,
+        waistCm.isAcceptableOrUnknown(data['waist_cm']!, _waistCmMeta),
+      );
+    }
+    if (data.containsKey('hips_cm')) {
+      context.handle(
+        _hipsCmMeta,
+        hipsCm.isAcceptableOrUnknown(data['hips_cm']!, _hipsCmMeta),
+      );
+    }
+    if (data.containsKey('thigh_cm')) {
+      context.handle(
+        _thighCmMeta,
+        thighCm.isAcceptableOrUnknown(data['thigh_cm']!, _thighCmMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {uuid};
+  @override
+  BodyTapeMeasurementRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BodyTapeMeasurementRow(
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      measuredAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}measured_at_utc'],
+      )!,
+      updatedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at_utc'],
+      )!,
+      deletedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at_utc'],
+      ),
+      chestCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}chest_cm'],
+      ),
+      waistCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}waist_cm'],
+      ),
+      hipsCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}hips_cm'],
+      ),
+      thighCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}thigh_cm'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+    );
+  }
+
+  @override
+  $BodyTapeMeasurementsTable createAlias(String alias) {
+    return $BodyTapeMeasurementsTable(attachedDatabase, alias);
+  }
+}
+
+class BodyTapeMeasurementRow extends DataClass
+    implements Insertable<BodyTapeMeasurementRow> {
+  final String uuid;
+  final String userId;
+  final DateTime measuredAtUtc;
+  final DateTime updatedAtUtc;
+  final DateTime? deletedAtUtc;
+  final double? chestCm;
+  final double? waistCm;
+  final double? hipsCm;
+  final double? thighCm;
+  final String? note;
+  const BodyTapeMeasurementRow({
+    required this.uuid,
+    required this.userId,
+    required this.measuredAtUtc,
+    required this.updatedAtUtc,
+    this.deletedAtUtc,
+    this.chestCm,
+    this.waistCm,
+    this.hipsCm,
+    this.thighCm,
+    this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['uuid'] = Variable<String>(uuid);
+    map['user_id'] = Variable<String>(userId);
+    map['measured_at_utc'] = Variable<DateTime>(measuredAtUtc);
+    map['updated_at_utc'] = Variable<DateTime>(updatedAtUtc);
+    if (!nullToAbsent || deletedAtUtc != null) {
+      map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc);
+    }
+    if (!nullToAbsent || chestCm != null) {
+      map['chest_cm'] = Variable<double>(chestCm);
+    }
+    if (!nullToAbsent || waistCm != null) {
+      map['waist_cm'] = Variable<double>(waistCm);
+    }
+    if (!nullToAbsent || hipsCm != null) {
+      map['hips_cm'] = Variable<double>(hipsCm);
+    }
+    if (!nullToAbsent || thighCm != null) {
+      map['thigh_cm'] = Variable<double>(thighCm);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    return map;
+  }
+
+  BodyTapeMeasurementsCompanion toCompanion(bool nullToAbsent) {
+    return BodyTapeMeasurementsCompanion(
+      uuid: Value(uuid),
+      userId: Value(userId),
+      measuredAtUtc: Value(measuredAtUtc),
+      updatedAtUtc: Value(updatedAtUtc),
+      deletedAtUtc: deletedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAtUtc),
+      chestCm: chestCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chestCm),
+      waistCm: waistCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(waistCm),
+      hipsCm: hipsCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hipsCm),
+      thighCm: thighCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(thighCm),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+    );
+  }
+
+  factory BodyTapeMeasurementRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BodyTapeMeasurementRow(
+      uuid: serializer.fromJson<String>(json['uuid']),
+      userId: serializer.fromJson<String>(json['userId']),
+      measuredAtUtc: serializer.fromJson<DateTime>(json['measuredAtUtc']),
+      updatedAtUtc: serializer.fromJson<DateTime>(json['updatedAtUtc']),
+      deletedAtUtc: serializer.fromJson<DateTime?>(json['deletedAtUtc']),
+      chestCm: serializer.fromJson<double?>(json['chestCm']),
+      waistCm: serializer.fromJson<double?>(json['waistCm']),
+      hipsCm: serializer.fromJson<double?>(json['hipsCm']),
+      thighCm: serializer.fromJson<double?>(json['thighCm']),
+      note: serializer.fromJson<String?>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'uuid': serializer.toJson<String>(uuid),
+      'userId': serializer.toJson<String>(userId),
+      'measuredAtUtc': serializer.toJson<DateTime>(measuredAtUtc),
+      'updatedAtUtc': serializer.toJson<DateTime>(updatedAtUtc),
+      'deletedAtUtc': serializer.toJson<DateTime?>(deletedAtUtc),
+      'chestCm': serializer.toJson<double?>(chestCm),
+      'waistCm': serializer.toJson<double?>(waistCm),
+      'hipsCm': serializer.toJson<double?>(hipsCm),
+      'thighCm': serializer.toJson<double?>(thighCm),
+      'note': serializer.toJson<String?>(note),
+    };
+  }
+
+  BodyTapeMeasurementRow copyWith({
+    String? uuid,
+    String? userId,
+    DateTime? measuredAtUtc,
+    DateTime? updatedAtUtc,
+    Value<DateTime?> deletedAtUtc = const Value.absent(),
+    Value<double?> chestCm = const Value.absent(),
+    Value<double?> waistCm = const Value.absent(),
+    Value<double?> hipsCm = const Value.absent(),
+    Value<double?> thighCm = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+  }) => BodyTapeMeasurementRow(
+    uuid: uuid ?? this.uuid,
+    userId: userId ?? this.userId,
+    measuredAtUtc: measuredAtUtc ?? this.measuredAtUtc,
+    updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+    deletedAtUtc: deletedAtUtc.present ? deletedAtUtc.value : this.deletedAtUtc,
+    chestCm: chestCm.present ? chestCm.value : this.chestCm,
+    waistCm: waistCm.present ? waistCm.value : this.waistCm,
+    hipsCm: hipsCm.present ? hipsCm.value : this.hipsCm,
+    thighCm: thighCm.present ? thighCm.value : this.thighCm,
+    note: note.present ? note.value : this.note,
+  );
+  BodyTapeMeasurementRow copyWithCompanion(BodyTapeMeasurementsCompanion data) {
+    return BodyTapeMeasurementRow(
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      measuredAtUtc: data.measuredAtUtc.present
+          ? data.measuredAtUtc.value
+          : this.measuredAtUtc,
+      updatedAtUtc: data.updatedAtUtc.present
+          ? data.updatedAtUtc.value
+          : this.updatedAtUtc,
+      deletedAtUtc: data.deletedAtUtc.present
+          ? data.deletedAtUtc.value
+          : this.deletedAtUtc,
+      chestCm: data.chestCm.present ? data.chestCm.value : this.chestCm,
+      waistCm: data.waistCm.present ? data.waistCm.value : this.waistCm,
+      hipsCm: data.hipsCm.present ? data.hipsCm.value : this.hipsCm,
+      thighCm: data.thighCm.present ? data.thighCm.value : this.thighCm,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BodyTapeMeasurementRow(')
+          ..write('uuid: $uuid, ')
+          ..write('userId: $userId, ')
+          ..write('measuredAtUtc: $measuredAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('deletedAtUtc: $deletedAtUtc, ')
+          ..write('chestCm: $chestCm, ')
+          ..write('waistCm: $waistCm, ')
+          ..write('hipsCm: $hipsCm, ')
+          ..write('thighCm: $thighCm, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    uuid,
+    userId,
+    measuredAtUtc,
+    updatedAtUtc,
+    deletedAtUtc,
+    chestCm,
+    waistCm,
+    hipsCm,
+    thighCm,
+    note,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BodyTapeMeasurementRow &&
+          other.uuid == this.uuid &&
+          other.userId == this.userId &&
+          other.measuredAtUtc == this.measuredAtUtc &&
+          other.updatedAtUtc == this.updatedAtUtc &&
+          other.deletedAtUtc == this.deletedAtUtc &&
+          other.chestCm == this.chestCm &&
+          other.waistCm == this.waistCm &&
+          other.hipsCm == this.hipsCm &&
+          other.thighCm == this.thighCm &&
+          other.note == this.note);
+}
+
+class BodyTapeMeasurementsCompanion
+    extends UpdateCompanion<BodyTapeMeasurementRow> {
+  final Value<String> uuid;
+  final Value<String> userId;
+  final Value<DateTime> measuredAtUtc;
+  final Value<DateTime> updatedAtUtc;
+  final Value<DateTime?> deletedAtUtc;
+  final Value<double?> chestCm;
+  final Value<double?> waistCm;
+  final Value<double?> hipsCm;
+  final Value<double?> thighCm;
+  final Value<String?> note;
+  final Value<int> rowid;
+  const BodyTapeMeasurementsCompanion({
+    this.uuid = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.measuredAtUtc = const Value.absent(),
+    this.updatedAtUtc = const Value.absent(),
+    this.deletedAtUtc = const Value.absent(),
+    this.chestCm = const Value.absent(),
+    this.waistCm = const Value.absent(),
+    this.hipsCm = const Value.absent(),
+    this.thighCm = const Value.absent(),
+    this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BodyTapeMeasurementsCompanion.insert({
+    required String uuid,
+    required String userId,
+    required DateTime measuredAtUtc,
+    required DateTime updatedAtUtc,
+    this.deletedAtUtc = const Value.absent(),
+    this.chestCm = const Value.absent(),
+    this.waistCm = const Value.absent(),
+    this.hipsCm = const Value.absent(),
+    this.thighCm = const Value.absent(),
+    this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : uuid = Value(uuid),
+       userId = Value(userId),
+       measuredAtUtc = Value(measuredAtUtc),
+       updatedAtUtc = Value(updatedAtUtc);
+  static Insertable<BodyTapeMeasurementRow> custom({
+    Expression<String>? uuid,
+    Expression<String>? userId,
+    Expression<DateTime>? measuredAtUtc,
+    Expression<DateTime>? updatedAtUtc,
+    Expression<DateTime>? deletedAtUtc,
+    Expression<double>? chestCm,
+    Expression<double>? waistCm,
+    Expression<double>? hipsCm,
+    Expression<double>? thighCm,
+    Expression<String>? note,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (uuid != null) 'uuid': uuid,
+      if (userId != null) 'user_id': userId,
+      if (measuredAtUtc != null) 'measured_at_utc': measuredAtUtc,
+      if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
+      if (deletedAtUtc != null) 'deleted_at_utc': deletedAtUtc,
+      if (chestCm != null) 'chest_cm': chestCm,
+      if (waistCm != null) 'waist_cm': waistCm,
+      if (hipsCm != null) 'hips_cm': hipsCm,
+      if (thighCm != null) 'thigh_cm': thighCm,
+      if (note != null) 'note': note,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BodyTapeMeasurementsCompanion copyWith({
+    Value<String>? uuid,
+    Value<String>? userId,
+    Value<DateTime>? measuredAtUtc,
+    Value<DateTime>? updatedAtUtc,
+    Value<DateTime?>? deletedAtUtc,
+    Value<double?>? chestCm,
+    Value<double?>? waistCm,
+    Value<double?>? hipsCm,
+    Value<double?>? thighCm,
+    Value<String?>? note,
+    Value<int>? rowid,
+  }) {
+    return BodyTapeMeasurementsCompanion(
+      uuid: uuid ?? this.uuid,
+      userId: userId ?? this.userId,
+      measuredAtUtc: measuredAtUtc ?? this.measuredAtUtc,
+      updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+      deletedAtUtc: deletedAtUtc ?? this.deletedAtUtc,
+      chestCm: chestCm ?? this.chestCm,
+      waistCm: waistCm ?? this.waistCm,
+      hipsCm: hipsCm ?? this.hipsCm,
+      thighCm: thighCm ?? this.thighCm,
+      note: note ?? this.note,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (measuredAtUtc.present) {
+      map['measured_at_utc'] = Variable<DateTime>(measuredAtUtc.value);
+    }
+    if (updatedAtUtc.present) {
+      map['updated_at_utc'] = Variable<DateTime>(updatedAtUtc.value);
+    }
+    if (deletedAtUtc.present) {
+      map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc.value);
+    }
+    if (chestCm.present) {
+      map['chest_cm'] = Variable<double>(chestCm.value);
+    }
+    if (waistCm.present) {
+      map['waist_cm'] = Variable<double>(waistCm.value);
+    }
+    if (hipsCm.present) {
+      map['hips_cm'] = Variable<double>(hipsCm.value);
+    }
+    if (thighCm.present) {
+      map['thigh_cm'] = Variable<double>(thighCm.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BodyTapeMeasurementsCompanion(')
+          ..write('uuid: $uuid, ')
+          ..write('userId: $userId, ')
+          ..write('measuredAtUtc: $measuredAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('deletedAtUtc: $deletedAtUtc, ')
+          ..write('chestCm: $chestCm, ')
+          ..write('waistCm: $waistCm, ')
+          ..write('hipsCm: $hipsCm, ')
+          ..write('thighCm: $thighCm, ')
+          ..write('note: $note, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4773,6 +5403,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
   late final $DiagnosticLogsTable diagnosticLogs = $DiagnosticLogsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $BodyTapeMeasurementsTable bodyTapeMeasurements =
+      $BodyTapeMeasurementsTable(this);
   late final Index idxMeasurementsUserDate = Index(
     'idx_measurements_user_date',
     'CREATE INDEX idx_measurements_user_date ON measurements (user_id, measured_at_utc)',
@@ -4784,6 +5416,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxMeasurementsDeleted = Index(
     'idx_measurements_deleted',
     'CREATE INDEX idx_measurements_deleted ON measurements (deleted_at_utc)',
+  );
+  late final Index idxBodyTapeUserDate = Index(
+    'idx_body_tape_user_date',
+    'CREATE INDEX idx_body_tape_user_date ON body_tape_measurements (user_id, measured_at_utc)',
+  );
+  late final Index idxBodyTapeUpdated = Index(
+    'idx_body_tape_updated',
+    'CREATE INDEX idx_body_tape_updated ON body_tape_measurements (updated_at_utc)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -4797,9 +5437,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncOutbox,
     diagnosticLogs,
     appSettings,
+    bodyTapeMeasurements,
     idxMeasurementsUserDate,
     idxMeasurementsUpdated,
     idxMeasurementsDeleted,
+    idxBodyTapeUserDate,
+    idxBodyTapeUpdated,
   ];
 }
 
@@ -4851,6 +5494,31 @@ final class $$UserProfilesTableReferences
     ).filter((f) => f.userId.uuid.sqlEquals($_itemColumn<String>('uuid')!));
 
     final cache = $_typedResult.readTableOrNull(_measurementsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $BodyTapeMeasurementsTable,
+    List<BodyTapeMeasurementRow>
+  >
+  _bodyTapeMeasurementsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.bodyTapeMeasurements,
+        aliasName: 'user_profiles__uuid__body_tape_measurements__user_id',
+      );
+
+  $$BodyTapeMeasurementsTableProcessedTableManager
+  get bodyTapeMeasurementsRefs {
+    final manager = $$BodyTapeMeasurementsTableTableManager(
+      $_db,
+      $_db.bodyTapeMeasurements,
+    ).filter((f) => f.userId.uuid.sqlEquals($_itemColumn<String>('uuid')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _bodyTapeMeasurementsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4937,6 +5605,31 @@ class $$UserProfilesTableFilterComposer
           }) => $$MeasurementsTableFilterComposer(
             $db: $db,
             $table: $db.measurements,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> bodyTapeMeasurementsRefs(
+    Expression<bool> Function($$BodyTapeMeasurementsTableFilterComposer f) f,
+  ) {
+    final $$BodyTapeMeasurementsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.uuid,
+      referencedTable: $db.bodyTapeMeasurements,
+      getReferencedColumn: (t) => t.userId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BodyTapeMeasurementsTableFilterComposer(
+            $db: $db,
+            $table: $db.bodyTapeMeasurements,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5088,6 +5781,32 @@ class $$UserProfilesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> bodyTapeMeasurementsRefs<T extends Object>(
+    Expression<T> Function($$BodyTapeMeasurementsTableAnnotationComposer a) f,
+  ) {
+    final $$BodyTapeMeasurementsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.uuid,
+          referencedTable: $db.bodyTapeMeasurements,
+          getReferencedColumn: (t) => t.userId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$BodyTapeMeasurementsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.bodyTapeMeasurements,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$UserProfilesTableTableManager
@@ -5103,7 +5822,10 @@ class $$UserProfilesTableTableManager
           $$UserProfilesTableUpdateCompanionBuilder,
           (UserProfileRow, $$UserProfilesTableReferences),
           UserProfileRow,
-          PrefetchHooks Function({bool measurementsRefs})
+          PrefetchHooks Function({
+            bool measurementsRefs,
+            bool bodyTapeMeasurementsRefs,
+          })
         > {
   $$UserProfilesTableTableManager(_$AppDatabase db, $UserProfilesTable table)
     : super(
@@ -5180,37 +5902,61 @@ class $$UserProfilesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({measurementsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (measurementsRefs) db.measurements],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (measurementsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      UserProfileRow,
-                      $UserProfilesTable,
-                      MeasurementRow,
-                      $MeasurementsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$UserProfilesTableReferences
-                          ._measurementsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$UserProfilesTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).measurementsRefs,
-                      currentColumn: 'uuid',
-                      referencedColumn: 'user_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({measurementsRefs = false, bodyTapeMeasurementsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (measurementsRefs) db.measurements,
+                    if (bodyTapeMeasurementsRefs) db.bodyTapeMeasurements,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (measurementsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          UserProfileRow,
+                          $UserProfilesTable,
+                          MeasurementRow,
+                          $MeasurementsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$UserProfilesTableReferences
+                              ._measurementsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$UserProfilesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).measurementsRefs,
+                          currentColumn: 'uuid',
+                          referencedColumn: 'user_id',
+                          typedResults: items,
+                        ),
+                      if (bodyTapeMeasurementsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          UserProfileRow,
+                          $UserProfilesTable,
+                          BodyTapeMeasurementRow,
+                          $BodyTapeMeasurementsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$UserProfilesTableReferences
+                              ._bodyTapeMeasurementsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$UserProfilesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).bodyTapeMeasurementsRefs,
+                          currentColumn: 'uuid',
+                          referencedColumn: 'user_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -5227,7 +5973,10 @@ typedef $$UserProfilesTableProcessedTableManager =
       $$UserProfilesTableUpdateCompanionBuilder,
       (UserProfileRow, $$UserProfilesTableReferences),
       UserProfileRow,
-      PrefetchHooks Function({bool measurementsRefs})
+      PrefetchHooks Function({
+        bool measurementsRefs,
+        bool bodyTapeMeasurementsRefs,
+      })
     >;
 typedef $$MeasurementsTableCreateCompanionBuilder =
     MeasurementsCompanion Function({
@@ -7510,6 +8259,442 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSetting,
       PrefetchHooks Function()
     >;
+typedef $$BodyTapeMeasurementsTableCreateCompanionBuilder =
+    BodyTapeMeasurementsCompanion Function({
+      required String uuid,
+      required String userId,
+      required DateTime measuredAtUtc,
+      required DateTime updatedAtUtc,
+      Value<DateTime?> deletedAtUtc,
+      Value<double?> chestCm,
+      Value<double?> waistCm,
+      Value<double?> hipsCm,
+      Value<double?> thighCm,
+      Value<String?> note,
+      Value<int> rowid,
+    });
+typedef $$BodyTapeMeasurementsTableUpdateCompanionBuilder =
+    BodyTapeMeasurementsCompanion Function({
+      Value<String> uuid,
+      Value<String> userId,
+      Value<DateTime> measuredAtUtc,
+      Value<DateTime> updatedAtUtc,
+      Value<DateTime?> deletedAtUtc,
+      Value<double?> chestCm,
+      Value<double?> waistCm,
+      Value<double?> hipsCm,
+      Value<double?> thighCm,
+      Value<String?> note,
+      Value<int> rowid,
+    });
+
+final class $$BodyTapeMeasurementsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $BodyTapeMeasurementsTable,
+          BodyTapeMeasurementRow
+        > {
+  $$BodyTapeMeasurementsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $UserProfilesTable _userIdTable(_$AppDatabase db) => db.userProfiles
+      .createAlias('body_tape_measurements__user_id__user_profiles__uuid');
+
+  $$UserProfilesTableProcessedTableManager get userId {
+    final $_column = $_itemColumn<String>('user_id')!;
+
+    final manager = $$UserProfilesTableTableManager(
+      $_db,
+      $_db.userProfiles,
+    ).filter((f) => f.uuid.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_userIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$BodyTapeMeasurementsTableFilterComposer
+    extends Composer<_$AppDatabase, $BodyTapeMeasurementsTable> {
+  $$BodyTapeMeasurementsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get measuredAtUtc => $composableBuilder(
+    column: $table.measuredAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get chestCm => $composableBuilder(
+    column: $table.chestCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get waistCm => $composableBuilder(
+    column: $table.waistCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get hipsCm => $composableBuilder(
+    column: $table.hipsCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get thighCm => $composableBuilder(
+    column: $table.thighCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$UserProfilesTableFilterComposer get userId {
+    final $$UserProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userId,
+      referencedTable: $db.userProfiles,
+      getReferencedColumn: (t) => t.uuid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UserProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.userProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BodyTapeMeasurementsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BodyTapeMeasurementsTable> {
+  $$BodyTapeMeasurementsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get measuredAtUtc => $composableBuilder(
+    column: $table.measuredAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get chestCm => $composableBuilder(
+    column: $table.chestCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get waistCm => $composableBuilder(
+    column: $table.waistCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get hipsCm => $composableBuilder(
+    column: $table.hipsCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get thighCm => $composableBuilder(
+    column: $table.thighCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$UserProfilesTableOrderingComposer get userId {
+    final $$UserProfilesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userId,
+      referencedTable: $db.userProfiles,
+      getReferencedColumn: (t) => t.uuid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UserProfilesTableOrderingComposer(
+            $db: $db,
+            $table: $db.userProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BodyTapeMeasurementsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BodyTapeMeasurementsTable> {
+  $$BodyTapeMeasurementsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get measuredAtUtc => $composableBuilder(
+    column: $table.measuredAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get chestCm =>
+      $composableBuilder(column: $table.chestCm, builder: (column) => column);
+
+  GeneratedColumn<double> get waistCm =>
+      $composableBuilder(column: $table.waistCm, builder: (column) => column);
+
+  GeneratedColumn<double> get hipsCm =>
+      $composableBuilder(column: $table.hipsCm, builder: (column) => column);
+
+  GeneratedColumn<double> get thighCm =>
+      $composableBuilder(column: $table.thighCm, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  $$UserProfilesTableAnnotationComposer get userId {
+    final $$UserProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.userId,
+      referencedTable: $db.userProfiles,
+      getReferencedColumn: (t) => t.uuid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UserProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.userProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BodyTapeMeasurementsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BodyTapeMeasurementsTable,
+          BodyTapeMeasurementRow,
+          $$BodyTapeMeasurementsTableFilterComposer,
+          $$BodyTapeMeasurementsTableOrderingComposer,
+          $$BodyTapeMeasurementsTableAnnotationComposer,
+          $$BodyTapeMeasurementsTableCreateCompanionBuilder,
+          $$BodyTapeMeasurementsTableUpdateCompanionBuilder,
+          (BodyTapeMeasurementRow, $$BodyTapeMeasurementsTableReferences),
+          BodyTapeMeasurementRow,
+          PrefetchHooks Function({bool userId})
+        > {
+  $$BodyTapeMeasurementsTableTableManager(
+    _$AppDatabase db,
+    $BodyTapeMeasurementsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BodyTapeMeasurementsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BodyTapeMeasurementsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$BodyTapeMeasurementsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> uuid = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<DateTime> measuredAtUtc = const Value.absent(),
+                Value<DateTime> updatedAtUtc = const Value.absent(),
+                Value<DateTime?> deletedAtUtc = const Value.absent(),
+                Value<double?> chestCm = const Value.absent(),
+                Value<double?> waistCm = const Value.absent(),
+                Value<double?> hipsCm = const Value.absent(),
+                Value<double?> thighCm = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BodyTapeMeasurementsCompanion(
+                uuid: uuid,
+                userId: userId,
+                measuredAtUtc: measuredAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                deletedAtUtc: deletedAtUtc,
+                chestCm: chestCm,
+                waistCm: waistCm,
+                hipsCm: hipsCm,
+                thighCm: thighCm,
+                note: note,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String uuid,
+                required String userId,
+                required DateTime measuredAtUtc,
+                required DateTime updatedAtUtc,
+                Value<DateTime?> deletedAtUtc = const Value.absent(),
+                Value<double?> chestCm = const Value.absent(),
+                Value<double?> waistCm = const Value.absent(),
+                Value<double?> hipsCm = const Value.absent(),
+                Value<double?> thighCm = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BodyTapeMeasurementsCompanion.insert(
+                uuid: uuid,
+                userId: userId,
+                measuredAtUtc: measuredAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                deletedAtUtc: deletedAtUtc,
+                chestCm: chestCm,
+                waistCm: waistCm,
+                hipsCm: hipsCm,
+                thighCm: thighCm,
+                note: note,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $BodyTapeMeasurementsTable,
+                    BodyTapeMeasurementRow
+                  >(table),
+                  $$BodyTapeMeasurementsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({userId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (userId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.userId,
+                        referencedTable: $$BodyTapeMeasurementsTableReferences
+                            ._userIdTable(db),
+                        referencedColumn: $$BodyTapeMeasurementsTableReferences
+                            ._userIdTable(db)
+                            .uuid,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$BodyTapeMeasurementsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BodyTapeMeasurementsTable,
+      BodyTapeMeasurementRow,
+      $$BodyTapeMeasurementsTableFilterComposer,
+      $$BodyTapeMeasurementsTableOrderingComposer,
+      $$BodyTapeMeasurementsTableAnnotationComposer,
+      $$BodyTapeMeasurementsTableCreateCompanionBuilder,
+      $$BodyTapeMeasurementsTableUpdateCompanionBuilder,
+      (BodyTapeMeasurementRow, $$BodyTapeMeasurementsTableReferences),
+      BodyTapeMeasurementRow,
+      PrefetchHooks Function({bool userId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7528,4 +8713,6 @@ class $AppDatabaseManager {
       $$DiagnosticLogsTableTableManager(_db, _db.diagnosticLogs);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$BodyTapeMeasurementsTableTableManager get bodyTapeMeasurements =>
+      $$BodyTapeMeasurementsTableTableManager(_db, _db.bodyTapeMeasurements);
 }

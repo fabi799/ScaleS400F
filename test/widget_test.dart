@@ -47,6 +47,9 @@ void main() {
           measurementsStreamProvider.overrideWith(
             (ref) => Stream.value(measurements),
           ),
+          bodyTapeMeasurementsStreamProvider.overrideWith(
+            (ref) => Stream.value(const []),
+          ),
         ],
         child: const ScaleS400App(),
       ),

@@ -7,13 +7,15 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/user_profile.dart';
 import '../shared/providers.dart';
+import 'body_tape_view.dart';
 import 'calendar_history_view.dart';
 import 'comparison_view.dart';
 
 enum _HistorySubView {
   list('Lista'),
   calendar('Calendario'),
-  compare('Comparador');
+  compare('Comparador'),
+  tape('Medidas');
 
   const _HistorySubView(this.label);
   final String label;
@@ -49,6 +51,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget build(BuildContext context) {
     final measurements =
         ref.watch(measurementsStreamProvider).value ?? const [];
+    final tapeEntries =
+        ref.watch(bodyTapeMeasurementsStreamProvider).value ?? const [];
     final profile = ref.watch(activeProfileProvider).value;
     final showMock = ref.watch(simulatorEnabledProvider);
     final theme = Theme.of(context);
@@ -71,19 +75,33 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SegmentedButton<_HistorySubView>(
-                segments: _HistorySubView.values
-                    .map((v) => ButtonSegment(value: v, label: Text(v.label)))
-                    .toList(),
-                selected: {_subView},
-                onSelectionChanged: (sel) =>
-                    setState(() => _subView = sel.first),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<_HistorySubView>(
+                  showSelectedIcon: false,
+                  segments: _HistorySubView.values
+                      .map((v) => ButtonSegment(value: v, label: Text(v.label)))
+                      .toList(),
+                  selected: {_subView},
+                  onSelectionChanged: (sel) =>
+                      setState(() => _subView = sel.first),
+                ),
               ),
               if (profile != null)
                 FilledButton.tonalIcon(
-                  onPressed: () => _openManualEntryDialog(context, profile),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Manual'),
+                  onPressed: () => _subView == _HistorySubView.tape
+                      ? openBodyTapeEntryDialog(context, ref, profile: profile)
+                      : _openManualEntryDialog(context, profile),
+                  icon: Icon(
+                    _subView == _HistorySubView.tape
+                        ? Icons.straighten
+                        : Icons.add,
+                  ),
+                  label: Text(
+                    _subView == _HistorySubView.tape
+                        ? 'Registrar medidas'
+                        : 'Manual',
+                  ),
                 ),
             ],
           ),
@@ -195,8 +213,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
         ] else if (_subView == _HistorySubView.calendar)
           Expanded(child: CalendarHistoryView(measurements: measurements))
+        else if (_subView == _HistorySubView.compare)
+          Expanded(child: ComparisonView(measurements: measurements))
         else
-          Expanded(child: ComparisonView(measurements: measurements)),
+          Expanded(
+            child: BodyTapeView(profile: profile, entries: tapeEntries),
+          ),
       ],
     );
   }

@@ -296,6 +296,7 @@ class LanSyncServer {
       serverCursorUtc: syncResult.serverCursorUtc,
       profiles: syncResult.responseProfiles,
       measurements: syncResult.responseMeasurements,
+      bodyTapeMeasurements: syncResult.responseBodyTape,
     );
 
     final encryptedReply = _crypto.encryptEnvelope(

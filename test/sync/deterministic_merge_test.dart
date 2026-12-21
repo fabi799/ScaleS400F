@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scale_s400_local/domain/models/body_tape_measurement.dart';
 import 'package:scale_s400_local/domain/models/measurement.dart';
 import 'package:scale_s400_local/domain/sync/deterministic_merge_engine.dart';
 import 'package:scale_s400_local/domain/sync/sync_models.dart';
@@ -83,6 +84,71 @@ void main() {
 
       expect(out.measurementsToUpsert.length, 1);
       expect(out.measurementsToUpsert.first.weightKg, 76.2);
+    },
+  );
+
+  test(
+    'v1.0.6: merges bodyTapeMeasurements with LWW updatedAtUtc and soft-delete',
+    () {
+      final localOld = BodyTapeMeasurement(
+        uuid: 'bt-1',
+        userId: 'u-1',
+        measuredAtUtc: t0,
+        updatedAtUtc: t0,
+        waistCm: 85.0,
+      );
+      final localNewer = BodyTapeMeasurement(
+        uuid: 'bt-2',
+        userId: 'u-1',
+        measuredAtUtc: t0,
+        updatedAtUtc: t0.add(const Duration(minutes: 10)),
+        waistCm: 84.0,
+      );
+
+      final remoteDeletedBt1 = localOld.copyWith(
+        updatedAtUtc: t0.add(const Duration(minutes: 5)),
+        deletedAtUtc: t0.add(const Duration(minutes: 5)),
+      );
+      final remoteStaleBt2 = localNewer.copyWith(
+        updatedAtUtc: t0.add(const Duration(minutes: 2)),
+        waistCm: 86.0,
+      );
+      final remoteNewBt3 = BodyTapeMeasurement(
+        uuid: 'bt-3',
+        userId: 'u-1',
+        measuredAtUtc: t0.add(const Duration(days: 7)),
+        updatedAtUtc: t0.add(const Duration(days: 7)),
+        chestCm: 100.0,
+        waistCm: 83.5,
+      );
+
+      final out = engine.merge(
+        localProfiles: const [],
+        localMeasurements: const [],
+        localBodyTape: [localOld, localNewer],
+        remoteBundle: SyncBundle(
+          deviceId: 'android',
+          generatedAtUtc: t0.add(const Duration(days: 7)),
+          profiles: const [],
+          measurements: const [],
+          bodyTapeMeasurements: [
+            remoteDeletedBt1,
+            remoteStaleBt2,
+            remoteNewBt3,
+          ],
+        ),
+      );
+
+      expect(out.bodyTapeToUpsert.length, 2);
+      expect(
+        out.bodyTapeToUpsert.where((b) => b.uuid == 'bt-1').first.isDeleted,
+        isTrue,
+      );
+      expect(
+        out.bodyTapeToUpsert.where((b) => b.uuid == 'bt-3').first.waistCm,
+        83.5,
+      );
+      expect(out.skippedCount, 1);
     },
   );
 }

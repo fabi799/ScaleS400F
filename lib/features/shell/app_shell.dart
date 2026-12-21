@@ -58,6 +58,124 @@ class _AppShellState extends ConsumerState<AppShell> {
     ).push(MaterialPageRoute<void>(builder: (_) => const ImportExportScreen()));
   }
 
+  Future<void> _openQuickFullExportDialog() async {
+    String? savedPath;
+    String? statusMsg;
+    var busy = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Exportar copia completa'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Incluye perfiles, pesajes, etiquetas, medidas corporales semanales y ajustes no sensibles. '
+                  'No incluye claves BLE ni secretos de LAN Sync.',
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              setLocal(() {
+                                busy = true;
+                                statusMsg = null;
+                              });
+                              try {
+                                final res = await ref
+                                    .read(fullBackupServiceProvider)
+                                    .exportSqliteBackup();
+                                if (!ctx.mounted) return;
+                                setLocal(() {
+                                  savedPath = res.path;
+                                  statusMsg =
+                                      'Copia SQLite guardada (${(res.sizeBytes / 1024).toStringAsFixed(1)} KB):\n${res.path}';
+                                });
+                              } catch (e) {
+                                if (!ctx.mounted) return;
+                                setLocal(
+                                  () =>
+                                      statusMsg = 'Error exportando SQLite: $e',
+                                );
+                              } finally {
+                                if (ctx.mounted) setLocal(() => busy = false);
+                              }
+                            },
+                      icon: const Icon(Icons.storage_outlined),
+                      label: const Text('Copia SQLite (.sqlite)'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              setLocal(() {
+                                busy = true;
+                                statusMsg = null;
+                              });
+                              try {
+                                final res = await ref
+                                    .read(fullBackupServiceProvider)
+                                    .exportJsonBackup();
+                                if (!ctx.mounted) return;
+                                setLocal(() {
+                                  savedPath = res.path;
+                                  statusMsg =
+                                      'Copia JSON guardada (${(res.sizeBytes / 1024).toStringAsFixed(1)} KB):\n${res.path}';
+                                });
+                              } catch (e) {
+                                if (!ctx.mounted) return;
+                                setLocal(
+                                  () => statusMsg = 'Error exportando JSON: $e',
+                                );
+                              } finally {
+                                if (ctx.mounted) setLocal(() => busy = false);
+                              }
+                            },
+                      icon: const Icon(Icons.data_object_outlined),
+                      label: const Text('Copia JSON (.json)'),
+                    ),
+                  ],
+                ),
+                if (busy) ...[
+                  const SizedBox(height: 14),
+                  const LinearProgressIndicator(),
+                ],
+                if (statusMsg != null) ...[
+                  const SizedBox(height: 14),
+                  Text(statusMsg!, style: Theme.of(ctx).textTheme.bodySmall),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            if (savedPath != null && PlatformRegistry.isWindowsDesktop)
+              FilledButton.tonalIcon(
+                onPressed: () => ref
+                    .read(fullBackupServiceProvider)
+                    .openContainingFolder(savedPath!),
+                icon: const Icon(Icons.folder_open_outlined),
+                label: const Text('Abrir carpeta'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _quickExportExcel() async {
     final measurements = ref.read(measurementsStreamProvider).value ?? const [];
     if (measurements.isEmpty) {
@@ -102,6 +220,11 @@ class _AppShellState extends ConsumerState<AppShell> {
               _openLanSync,
           const SingleActivator(LogicalKeyboardKey.keyE, control: true):
               _quickExportExcel,
+          const SingleActivator(
+            LogicalKeyboardKey.keyE,
+            control: true,
+            shift: true,
+          ): _openQuickFullExportDialog,
           const SingleActivator(LogicalKeyboardKey.keyI, control: true):
               _openImportExport,
           const SingleActivator(LogicalKeyboardKey.keyN, control: true):
@@ -155,20 +278,42 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ],
                     ),
                   ),
-                  trailing: extended
-                      ? Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomLeft,
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                12,
-                                12,
-                                12,
-                                16,
-                              ),
-                              child: Text(
+                  trailing: Expanded(
+                    child: Align(
+                      alignment: extended
+                          ? Alignment.bottomLeft
+                          : Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: extended
+                              ? CrossAxisAlignment.start
+                              : CrossAxisAlignment.center,
+                          children: [
+                            if (PlatformRegistry.isWindowsDesktop) ...[
+                              if (extended)
+                                FilledButton.tonalIcon(
+                                  onPressed: _openQuickFullExportDialog,
+                                  icon: const Icon(
+                                    Icons.backup_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Exportar todo'),
+                                )
+                              else
+                                IconButton.filledTonal(
+                                  tooltip: 'Exportar todo (Ctrl+Shift+E)',
+                                  onPressed: _openQuickFullExportDialog,
+                                  icon: const Icon(Icons.backup_outlined),
+                                ),
+                              if (extended) const SizedBox(height: 12),
+                            ],
+                            if (extended)
+                              Text(
                                 'Ctrl+R Sync · Ctrl+E Excel\n'
-                                'Ctrl+I Importar · Ctrl+N Pesaje',
+                                'Ctrl+Shift+E Backup · Ctrl+I Import\n'
+                                'Ctrl+N Pesaje',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: theme.colorScheme.onSurface.withValues(
                                     alpha: 0.5,
@@ -176,10 +321,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                                   height: 1.4,
                                 ),
                               ),
-                            ),
-                          ),
-                        )
-                      : null,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   destinations: _destinations
                       .map(
                         (d) => NavigationRailDestination(

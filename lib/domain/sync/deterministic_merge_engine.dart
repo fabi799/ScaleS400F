@@ -1,4 +1,5 @@
 import '../ble_protocol/measurement_deduplicator.dart';
+import '../models/body_tape_measurement.dart';
 import '../models/measurement.dart';
 import '../models/user_profile.dart';
 import 'sync_models.dart';
@@ -7,12 +8,14 @@ class MergeOutcome {
   const MergeOutcome({
     required this.profilesToUpsert,
     required this.measurementsToUpsert,
+    this.bodyTapeToUpsert = const [],
     required this.mergedCount,
     required this.skippedCount,
   });
 
   final List<UserProfile> profilesToUpsert;
   final List<Measurement> measurementsToUpsert;
+  final List<BodyTapeMeasurement> bodyTapeToUpsert;
   final int mergedCount;
   final int skippedCount;
 }
@@ -31,6 +34,7 @@ class DeterministicMergeEngine {
   MergeOutcome merge({
     required List<UserProfile> localProfiles,
     required List<Measurement> localMeasurements,
+    List<BodyTapeMeasurement> localBodyTape = const [],
     required SyncBundle remoteBundle,
   }) {
     final localProfileMap = {for (final p in localProfiles) p.uuid: p};
@@ -80,10 +84,27 @@ class DeterministicMergeEngine {
       }
     }
 
+    final localTapeByUuid = {for (final b in localBodyTape) b.uuid: b};
+    final bodyTapeToUpsert = <BodyTapeMeasurement>[];
+    for (final remote in remoteBundle.bodyTapeMeasurements) {
+      final local = localTapeByUuid[remote.uuid];
+      if (local == null) {
+        bodyTapeToUpsert.add(remote);
+        continue;
+      }
+      final cmp = remote.updatedAtUtc.compareTo(local.updatedAtUtc);
+      if (cmp > 0 || (cmp == 0 && remote.isDeleted && !local.isDeleted)) {
+        bodyTapeToUpsert.add(remote);
+      } else {
+        skipped++;
+      }
+    }
+
     return MergeOutcome(
       profilesToUpsert: profilesToUpsert,
       measurementsToUpsert: measurementsToUpsert,
-      mergedCount: measurementsToUpsert.length,
+      bodyTapeToUpsert: bodyTapeToUpsert,
+      mergedCount: measurementsToUpsert.length + bodyTapeToUpsert.length,
       skippedCount: skipped,
     );
   }

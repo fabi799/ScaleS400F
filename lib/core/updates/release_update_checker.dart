@@ -48,7 +48,7 @@ class ReleaseUpdateInfo {
 class ReleaseUpdateChecker {
   const ReleaseUpdateChecker();
 
-  static const String currentAppVersion = '1.0.5';
+  static const String currentAppVersion = '1.0.6';
   static const String repoSlug = 'fabi799/ScaleS400F';
   static const String releasesPageUrl = 'https://github.com/$repoSlug/releases';
 

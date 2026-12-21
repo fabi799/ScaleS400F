@@ -13,6 +13,7 @@ import '../../core/updates/release_update_installer.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_backup_service.dart';
 import '../../data/export/data_exporter.dart';
+import '../../data/export/full_backup_service.dart';
 import '../../data/repositories/measurement_repository.dart';
 import '../../domain/analytics/analytics_engine.dart';
 import '../../domain/analytics/comparison_engine.dart';
@@ -20,6 +21,7 @@ import '../../domain/body_composition/body_composition_calculator.dart';
 import '../../domain/body_composition/healthy_ranges.dart';
 import '../../domain/health/external_health_gateway.dart';
 import '../../domain/importers/import_orchestrator.dart';
+import '../../domain/models/body_tape_measurement.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/metric_definition.dart';
 import '../../domain/models/user_profile.dart';
@@ -166,6 +168,14 @@ final releaseUpdateCheckerProvider = Provider<ReleaseUpdateChecker>((ref) {
 
 final releaseUpdateInstallerProvider = Provider<ReleaseUpdateInstaller>((ref) {
   return const ReleaseUpdateInstaller();
+});
+
+final fullBackupServiceProvider = Provider<FullBackupService>((ref) {
+  return FullBackupService(
+    database: ref.watch(appDatabaseProvider),
+    repository: ref.watch(measurementRepositoryProvider),
+    backupService: ref.watch(backupServiceProvider),
+  );
 });
 
 class DashboardCustomizationState {
@@ -408,6 +418,17 @@ final measurementsStreamProvider = StreamProvider<List<Measurement>>((ref) {
     (list) => list.where((m) => m.captureSource != CaptureSource.mock).toList(),
   );
 });
+
+final bodyTapeMeasurementsStreamProvider =
+    StreamProvider<List<BodyTapeMeasurement>>((ref) {
+      final profile = ref.watch(activeProfileProvider).value;
+      if (profile == null) {
+        return Stream.value(const <BodyTapeMeasurement>[]);
+      }
+      return ref
+          .watch(measurementRepositoryProvider)
+          .watchActiveBodyTapeMeasurements(profile.uuid);
+    });
 
 final overviewSummaryProvider = Provider<OverviewSummary>((ref) {
   final profile = ref.watch(activeProfileProvider).value;

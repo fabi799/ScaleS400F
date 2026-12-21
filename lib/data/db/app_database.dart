@@ -131,6 +131,26 @@ class AppSettings extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
+@DataClassName('BodyTapeMeasurementRow')
+@TableIndex(name: 'idx_body_tape_user_date', columns: {#userId, #measuredAtUtc})
+@TableIndex(name: 'idx_body_tape_updated', columns: {#updatedAtUtc})
+class BodyTapeMeasurements extends Table {
+  TextColumn get uuid => text()();
+  TextColumn get userId => text().references(UserProfiles, #uuid)();
+  DateTimeColumn get measuredAtUtc => dateTime()();
+  DateTimeColumn get updatedAtUtc => dateTime()();
+  DateTimeColumn get deletedAtUtc => dateTime().nullable()();
+
+  RealColumn get chestCm => real().nullable()();
+  RealColumn get waistCm => real().nullable()();
+  RealColumn get hipsCm => real().nullable()();
+  RealColumn get thighCm => real().nullable()();
+  TextColumn get note => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {uuid};
+}
+
 @DriftDatabase(
   tables: [
     UserProfiles,
@@ -140,6 +160,7 @@ class AppSettings extends Table {
     SyncOutbox,
     DiagnosticLogs,
     AppSettings,
+    BodyTapeMeasurements,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -148,7 +169,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -158,6 +179,9 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(appSettings);
+      }
+      if (from < 3) {
+        await m.createTable(bodyTapeMeasurements);
       }
     },
     beforeOpen: (details) async {

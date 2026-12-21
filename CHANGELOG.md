@@ -4,6 +4,18 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-21
+
+### Added
+- **Medidas corporales semanales (`body_tape_measurements`, esquema Drift `v3`):**
+  - Nueva tabla `body_tape_measurements` (`chest_cm`, `waist_cm`, `hips_cm`, `thigh_cm`, `note`, `updated_at_utc`, `deleted_at_utc`) con migración automática segura `v2 → v3` en `AppDatabase`.
+  - Sincronización bidireccional en **LAN Sync Wi-Fi "Plus"** (`SyncBundle` + `DeterministicMergeEngine` con LWW + *soft delete* + reconciliación de perfil).
+  - Nueva pestaña **Medidas** en `HistoryScreen` (`Lista | Calendario | Comparador | Medidas`) con tarjetas de último valor y delta respecto al anterior (`AppTextStyles.numeric`), gráfica de evolución interactiva (`fl_chart`), historial con edición/borrado con deshacer y recordatorio discreto a partir de 7 días sin registros (también accesible desde `OverviewScreen`).
+- **Exportación e importación de copia completa de datos (`FullBackupService`):**
+  - Botón rápido **"Exportar todo"** en la barra lateral de escritorio Windows (`AppShell`) + atajo `Ctrl+Shift+E`, permitiendo exportar en 1 clic copia restaurable **`.sqlite`** (`VACUUM INTO`) o **`.json`** portable (perfiles, pesajes, etiquetas, medidas corporales y ajustes no sensibles; nunca incluye claves BLE ni secretos de `flutter_secure_storage`) con botón **"Abrir carpeta"** tras guardar.
+  - Importación y restauración completa (`.sqlite` / `.db` / `.json`) desde `ImportExportScreen` y `SettingsScreen` sin duplicar registros y creando siempre un backup de seguridad automático previo.
+- Nuevos tests unitarios de CRUD + migración Drift `v2 → v3`, merge LWW de medidas corporales, LAN Sync loopback y exportación/restauración completa `.json`/`.sqlite`.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added

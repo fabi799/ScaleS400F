@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -253,6 +254,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             onPressed: _busy ? null : _restoreBackupDialog,
                             icon: const Icon(Icons.restore_outlined),
                             label: const Text('Restaurar backup SQLite'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _importExternalFullBackup,
+                            icon: const Icon(Icons.restore_page_outlined),
+                            label: const Text('Importar / Restaurar copia'),
                           ),
                         ],
                       ),
@@ -737,6 +743,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Error al restaurar backup: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _importExternalFullBackup() async {
+    setState(() => _busy = true);
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['sqlite', 'db', 'json'],
+      );
+      if (files.isEmpty || files.first.path == null) return;
+      final res = await ref
+          .read(fullBackupServiceProvider)
+          .importOrRestoreFile(files.first.path!);
+      if (res.requiresDatabaseReload) {
+        ref.invalidate(appDatabaseProvider);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(res.summaryMessage)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error al importar/restaurar copia: $e')),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

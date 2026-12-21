@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/analytics/analytics_engine.dart';
 import '../../domain/body_composition/healthy_ranges.dart';
+import '../../domain/models/body_tape_measurement.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/metric_definition.dart';
 import '../../domain/models/user_profile.dart';
+import '../history/body_tape_view.dart';
 import '../shared/providers.dart';
 import '../sync/lan_sync_screen.dart';
 import 'metric_detail_sheet.dart';
@@ -21,6 +23,8 @@ class OverviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(activeProfileProvider);
     final measurementsAsync = ref.watch(measurementsStreamProvider);
+    final bodyTapeEntries =
+        ref.watch(bodyTapeMeasurementsStreamProvider).value ?? const [];
     final summary = ref.watch(overviewSummaryProvider);
     final customization = ref.watch(dashboardCustomizationProvider);
 
@@ -85,7 +89,16 @@ class OverviewScreen extends ConsumerWidget {
                         onCustomizeDashboard: () =>
                             _openCustomizeSheet(context, ref),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 14),
+                      _WeeklyBodyTapeBanner(
+                        entries: bodyTapeEntries,
+                        onRegister: () => openBodyTapeEntryDialog(
+                          context,
+                          ref,
+                          profile: profile,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       for (final category in MetricCategory.values) ...[
                         if (allMetricDefinitions
                             .where(
@@ -665,6 +678,102 @@ class _MetricCard extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeeklyBodyTapeBanner extends StatelessWidget {
+  const _WeeklyBodyTapeBanner({
+    required this.entries,
+    required this.onRegister,
+  });
+
+  final List<BodyTapeMeasurement> entries;
+  final VoidCallback onRegister;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final days = daysSinceLastBodyTape(entries);
+    final overdue = days == null || days >= 7;
+    final latest = entries.isNotEmpty ? entries.first : null;
+
+    final summaryParts = <String>[];
+    if (latest?.waistCm != null) {
+      summaryParts.add('Cintura ${latest!.waistCm!.toStringAsFixed(1)} cm');
+    }
+    if (latest?.hipsCm != null) {
+      summaryParts.add('Cadera ${latest!.hipsCm!.toStringAsFixed(1)} cm');
+    }
+    if (latest?.chestCm != null) {
+      summaryParts.add('Pecho ${latest!.chestCm!.toStringAsFixed(1)} cm');
+    }
+    if (latest?.thighCm != null) {
+      summaryParts.add('Muslo ${latest!.thighCm!.toStringAsFixed(1)} cm');
+    }
+
+    final subtitle = overdue
+        ? (days == null
+              ? 'Sin medidas semanales todavía (pecho, cintura, cadera, muslo).'
+              : 'Han pasado $days días desde tu última toma semanal.')
+        : (summaryParts.isNotEmpty
+              ? '${summaryParts.join(' · ')} (${DateFormat('dd/MM').format(latest!.measuredAtUtc.toLocal())})'
+              : 'Medidas semanales al día');
+
+    return Card(
+      color: overdue
+          ? theme.colorScheme.secondaryContainer.withValues(alpha: 0.35)
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  overdue ? Icons.event_repeat_outlined : Icons.straighten,
+                  color: theme.colorScheme.primary,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Medidas corporales semanales',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: AppTextStyles.numeric(
+                          theme.textTheme.bodySmall,
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.75,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            FilledButton.tonalIcon(
+              onPressed: onRegister,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Registrar medidas'),
+            ),
+          ],
         ),
       ),
     );

@@ -247,6 +247,9 @@ class LanSyncClient implements SyncProvider {
     final outgoingMeasurements = await repository.getAllMeasurementsForSync(
       sinceUtc: sinceUtc,
     );
+    final outgoingBodyTape = await repository.getAllBodyTapeForSync(
+      sinceUtc: sinceUtc,
+    );
 
     final now = DateTime.now().toUtc();
     final bundle = SyncBundle(
@@ -255,6 +258,7 @@ class LanSyncClient implements SyncProvider {
       cursorSinceUtc: sinceUtc,
       profiles: outgoingProfiles,
       measurements: outgoingMeasurements,
+      bodyTapeMeasurements: outgoingBodyTape,
     );
 
     final envelope = _crypto.encryptEnvelope(

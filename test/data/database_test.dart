@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:scale_s400_local/data/db/app_database.dart';
 import 'package:scale_s400_local/data/db/database_backup_service.dart';
 import 'package:scale_s400_local/data/repositories/measurement_repository.dart';
+import 'package:scale_s400_local/domain/models/body_tape_measurement.dart';
 import 'package:scale_s400_local/domain/models/measurement.dart';
 
 void main() {
@@ -185,4 +186,106 @@ void main() {
       }
     },
   );
+
+  test(
+    'v1.0.6: CRUD and soft-delete/restore for body_tape_measurements',
+    () async {
+      final profile = await repo.getOrCreateDefaultProfile();
+      final t1 = DateTime.utc(2026, 12, 14, 9, 0);
+      final t2 = DateTime.utc(2026, 12, 21, 9, 0);
+
+      await repo.upsertBodyTapeMeasurement(
+        BodyTapeMeasurement(
+          uuid: 'tape-1',
+          userId: profile.uuid,
+          measuredAtUtc: t1,
+          updatedAtUtc: t1,
+          chestCm: 99.0,
+          waistCm: 84.5,
+          hipsCm: 97.0,
+          thighCm: 56.5,
+          note: 'Semana 1',
+        ),
+      );
+      await repo.upsertBodyTapeMeasurement(
+        BodyTapeMeasurement(
+          uuid: 'tape-2',
+          userId: profile.uuid,
+          measuredAtUtc: t2,
+          updatedAtUtc: t2,
+          chestCm: 99.5,
+          waistCm: 83.0,
+          hipsCm: 96.5,
+          thighCm: 57.0,
+        ),
+      );
+
+      var active = await repo
+          .watchActiveBodyTapeMeasurements(profile.uuid)
+          .first;
+      expect(active.length, 2);
+      expect(active.first.uuid, 'tape-2');
+      expect(active.first.waistCm, 83.0);
+
+      await repo.softDeleteBodyTapeMeasurement('tape-2');
+      active = await repo.watchActiveBodyTapeMeasurements(profile.uuid).first;
+      expect(active.length, 1);
+      expect(active.first.uuid, 'tape-1');
+
+      // Sync sigue viendo el tombstone para propagarlo
+      final forSync = await repo.getAllBodyTapeForSync();
+      expect(forSync.length, 2);
+      expect(forSync.where((e) => e.uuid == 'tape-2').first.isDeleted, isTrue);
+
+      await repo.restoreBodyTapeMeasurement('tape-2');
+      active = await repo.watchActiveBodyTapeMeasurements(profile.uuid).first;
+      expect(active.length, 2);
+    },
+  );
+
+  test('v1.0.6: migrates SQLite schema v2 to v3 creating body_tape_measurements without data loss', () async {
+    final tmpDir = await Directory.systemTemp.createTemp('s400_mig_v3_');
+    final dbFile = File(p.join(tmpDir.path, 'mig.sqlite'));
+    try {
+      // Simular una BD v2 existente (con perfil + setting, sin body_tape_measurements)
+      final seedDb = AppDatabase.forTesting(NativeDatabase(dbFile));
+      final seedRepo = MeasurementRepository(seedDb);
+      final profile = await seedRepo.getOrCreateDefaultProfile();
+      await seedRepo.setSetting('simulator_enabled', 'false');
+      await seedDb.customStatement('DROP TABLE body_tape_measurements');
+      await seedDb.customStatement('PRAGMA user_version = 2');
+      await seedDb.close();
+
+      // Reabrir con AppDatabase (schemaVersion = 3) para disparar onUpgrade(2 -> 3)
+      final upgradedDb = AppDatabase.forTesting(NativeDatabase(dbFile));
+      try {
+        final upgradedRepo = MeasurementRepository(upgradedDb);
+        expect(await upgradedRepo.getSetting('simulator_enabled'), 'false');
+        final loadedProfile = await upgradedRepo.watchPrimaryProfile().first;
+        expect(loadedProfile?.uuid, profile.uuid);
+
+        final now = DateTime.utc(2026, 12, 21, 10, 0);
+        await upgradedRepo.upsertBodyTapeMeasurement(
+          BodyTapeMeasurement(
+            uuid: 'tape-after-mig',
+            userId: profile.uuid,
+            measuredAtUtc: now,
+            updatedAtUtc: now,
+            waistCm: 82.0,
+          ),
+        );
+        final list = await upgradedRepo
+            .watchActiveBodyTapeMeasurements(profile.uuid)
+            .first;
+        expect(list.length, 1);
+        expect(list.first.waistCm, 82.0);
+      } finally {
+        await upgradedDb.close();
+      }
+    } finally {
+      if (tmpDir.existsSync()) {
+        await tmpDir.delete(recursive: true);
+      }
+    }
+  });
 }

@@ -25,6 +25,79 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
   ImportPreview? _preview;
   bool _busy = false;
   String? _statusMsg;
+  String? _lastExportedPath;
+
+  Future<void> _exportFullSqlite() async {
+    setState(() {
+      _busy = true;
+      _lastExportedPath = null;
+    });
+    try {
+      final res = await ref
+          .read(fullBackupServiceProvider)
+          .exportSqliteBackup();
+      if (!mounted) return;
+      setState(() {
+        _lastExportedPath = res.path;
+        _statusMsg =
+            'Copia completa SQLite guardada (${(res.sizeBytes / 1024).toStringAsFixed(1)} KB):\n${res.path}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMsg = 'Error al exportar copia SQLite: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _exportFullJson() async {
+    setState(() {
+      _busy = true;
+      _lastExportedPath = null;
+    });
+    try {
+      final res = await ref.read(fullBackupServiceProvider).exportJsonBackup();
+      if (!mounted) return;
+      setState(() {
+        _lastExportedPath = res.path;
+        _statusMsg =
+            'Copia completa JSON guardada (${(res.sizeBytes / 1024).toStringAsFixed(1)} KB):\n${res.path}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMsg = 'Error al exportar copia JSON: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _importOrRestoreFullBackup() async {
+    setState(() {
+      _busy = true;
+      _preview = null;
+      _lastExportedPath = null;
+    });
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['sqlite', 'db', 'json'],
+      );
+      if (files.isEmpty || files.first.path == null) return;
+      final res = await ref
+          .read(fullBackupServiceProvider)
+          .importOrRestoreFile(files.first.path!);
+      if (res.requiresDatabaseReload) {
+        ref.invalidate(appDatabaseProvider);
+      }
+      if (!mounted) return;
+      setState(() => _statusMsg = res.summaryMessage);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMsg = 'Error al importar/restaurar copia: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _exportXlsx() async {
     final measurements = ref.read(measurementsStreamProvider).value ?? const [];
@@ -35,7 +108,10 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
           .read(dataExporterProvider)
           .saveXlsxToDocuments(measurements);
       if (!mounted) return;
-      setState(() => _statusMsg = 'Excel (.xlsx) exportado en:\n$path');
+      setState(() {
+        _lastExportedPath = path;
+        _statusMsg = 'Excel (.xlsx) exportado en:\n$path';
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _statusMsg = 'Error al exportar Excel: $e');
@@ -53,7 +129,10 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
           .read(dataExporterProvider)
           .saveCsvToDocuments(measurements);
       if (!mounted) return;
-      setState(() => _statusMsg = 'CSV exportado en:\n$path');
+      setState(() {
+        _lastExportedPath = path;
+        _statusMsg = 'CSV exportado en:\n$path';
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _statusMsg = 'Error al exportar CSV: $e');
@@ -197,11 +276,73 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
                     color: theme.colorScheme.surfaceContainerHighest,
                     child: Padding(
                       padding: const EdgeInsets.all(14),
-                      child: Text(_statusMsg!),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_statusMsg!),
+                          if (_lastExportedPath != null &&
+                              PlatformRegistry.isWindowsDesktop) ...[
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: () => ref
+                                  .read(fullBackupServiceProvider)
+                                  .openContainingFolder(_lastExportedPath!),
+                              icon: const Icon(Icons.folder_open_outlined),
+                              label: const Text('Abrir carpeta'),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
                 ],
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Copia completa de todos los datos',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Exporta o restaura perfiles, pesajes, etiquetas, medidas corporales y ajustes no sensibles (.sqlite o .json). '
+                          'Por seguridad, no incluye claves BLE ni secretos de LAN Sync. Siempre se crea un backup previo automático antes de importar.',
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: _busy ? null : _exportFullSqlite,
+                              icon: const Icon(Icons.storage_outlined),
+                              label: const Text('Exportar todo (.sqlite)'),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: _busy ? null : _exportFullJson,
+                              icon: const Icon(Icons.data_object_outlined),
+                              label: const Text('Exportar todo (.json)'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _busy
+                                  ? null
+                                  : _importOrRestoreFullBackup,
+                              icon: const Icon(Icons.restore_page_outlined),
+                              label: const Text('Importar / Restaurar copia'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20),

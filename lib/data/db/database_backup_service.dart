@@ -85,8 +85,14 @@ class DatabaseBackupService {
     final stamp =
         '${now.year}${_two(now.month)}${_two(now.day)}_${_two(now.hour)}${_two(now.minute)}${_two(now.second)}';
     final safeReason = reason.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final fileName = 'scales400_${stamp}_$safeReason.sqlite';
-    final filePath = p.join(dir.path, fileName);
+    var fileName = 'scales400_${stamp}_$safeReason.sqlite';
+    var filePath = p.join(dir.path, fileName);
+    var suffix = 1;
+    while (File(filePath).existsSync()) {
+      fileName = 'scales400_${stamp}_${safeReason}_$suffix.sqlite';
+      filePath = p.join(dir.path, fileName);
+      suffix++;
+    }
 
     await _db.vacuumIntoFile(filePath);
     await _rotateBackups(dir);

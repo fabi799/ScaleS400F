@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../core/logging/diagnostic_logger.dart';
 import '../../core/logging/log_sanitizer.dart';
 import '../../domain/ble_protocol/measurement_deduplicator.dart';
+import '../../domain/models/body_tape_measurement.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/sync/deterministic_merge_engine.dart';
@@ -375,6 +376,64 @@ class MeasurementRepository {
     await (_db.delete(_db.appSettings)..where((t) => t.key.equals(key))).go();
   }
 
+  Future<Map<String, String>> getAllSettings() async {
+    final rows = await _db.select(_db.appSettings).get();
+    return {for (final r in rows) r.key: r.value};
+  }
+
+  // ---- Medidas corporales semanales (`body_tape_measurements`) ------------
+
+  Stream<List<BodyTapeMeasurement>> watchActiveBodyTapeMeasurements(
+    String userId,
+  ) {
+    return (_db.select(_db.bodyTapeMeasurements)
+          ..where((t) => t.userId.equals(userId) & t.deletedAtUtc.isNull())
+          ..orderBy([(t) => OrderingTerm.desc(t.measuredAtUtc)]))
+        .watch()
+        .map((rows) => rows.map(_mapBodyTape).toList());
+  }
+
+  Future<void> upsertBodyTapeMeasurement(BodyTapeMeasurement item) async {
+    await _db
+        .into(_db.bodyTapeMeasurements)
+        .insertOnConflictUpdate(_toBodyTapeCompanion(item));
+  }
+
+  Future<void> softDeleteBodyTapeMeasurement(String uuid) async {
+    final now = DateTime.now().toUtc();
+    await (_db.update(
+      _db.bodyTapeMeasurements,
+    )..where((t) => t.uuid.equals(uuid))).write(
+      BodyTapeMeasurementsCompanion(
+        deletedAtUtc: Value(now),
+        updatedAtUtc: Value(now),
+      ),
+    );
+  }
+
+  Future<void> restoreBodyTapeMeasurement(String uuid) async {
+    final now = DateTime.now().toUtc();
+    await (_db.update(
+      _db.bodyTapeMeasurements,
+    )..where((t) => t.uuid.equals(uuid))).write(
+      BodyTapeMeasurementsCompanion(
+        deletedAtUtc: const Value(null),
+        updatedAtUtc: Value(now),
+      ),
+    );
+  }
+
+  Future<List<BodyTapeMeasurement>> getAllBodyTapeForSync({
+    DateTime? sinceUtc,
+  }) async {
+    final q = _db.select(_db.bodyTapeMeasurements);
+    if (sinceUtc != null) {
+      q.where((t) => t.updatedAtUtc.isBiggerOrEqualValue(sinceUtc.toUtc()));
+    }
+    final rows = await q.get();
+    return rows.map(_mapBodyTape).toList();
+  }
+
   Future<int> enqueueOutbox({
     required String target,
     required String entityType,
@@ -468,11 +527,13 @@ class MeasurementRepository {
   Future<void> applySyncMergeTransaction({
     required List<UserProfile> profiles,
     required List<Measurement> measurements,
+    List<BodyTapeMeasurement> bodyTapeMeasurements = const [],
   }) async {
     await _db.transaction(() async {
       await _applySyncUpsertsInCurrentTransaction(
         profiles: profiles,
         measurements: measurements,
+        bodyTapeMeasurements: bodyTapeMeasurements,
       );
     });
   }
@@ -484,6 +545,7 @@ class MeasurementRepository {
       MergeOutcome outcome,
       List<UserProfile> responseProfiles,
       List<Measurement> responseMeasurements,
+      List<BodyTapeMeasurement> responseBodyTape,
       DateTime serverNowUtc,
       DateTime serverCursorUtc,
     })
@@ -497,18 +559,22 @@ class MeasurementRepository {
     return _db.transaction(() async {
       final localProfiles = await getAllProfilesForSync();
       final localMeasurements = await getAllMeasurementsForSync();
+      final localBodyTape = await getAllBodyTapeForSync();
 
       final outcome = mergeEngine.merge(
         localProfiles: localProfiles,
         localMeasurements: localMeasurements,
+        localBodyTape: localBodyTape,
         remoteBundle: remoteBundle,
       );
 
       if (outcome.profilesToUpsert.isNotEmpty ||
-          outcome.measurementsToUpsert.isNotEmpty) {
+          outcome.measurementsToUpsert.isNotEmpty ||
+          outcome.bodyTapeToUpsert.isNotEmpty) {
         await _applySyncUpsertsInCurrentTransaction(
           profiles: outcome.profilesToUpsert,
           measurements: outcome.measurementsToUpsert,
+          bodyTapeMeasurements: outcome.bodyTapeToUpsert,
         );
       }
 
@@ -538,11 +604,15 @@ class MeasurementRepository {
       final responseMeasurements = await getAllMeasurementsForSync(
         sinceUtc: remoteBundle.cursorSinceUtc,
       );
+      final responseBodyTape = await getAllBodyTapeForSync(
+        sinceUtc: remoteBundle.cursorSinceUtc,
+      );
 
       return (
         outcome: outcome,
         responseProfiles: responseProfiles,
         responseMeasurements: responseMeasurements,
+        responseBodyTape: responseBodyTape,
         serverNowUtc: serverNowUtc,
         serverCursorUtc: serverCursorUtc,
       );
@@ -558,16 +628,20 @@ class MeasurementRepository {
     return _db.transaction(() async {
       final allLocalProfiles = await getAllProfilesForSync();
       final allLocalMeasurements = await getAllMeasurementsForSync();
+      final allLocalBodyTape = await getAllBodyTapeForSync();
       final outcome = mergeEngine.merge(
         localProfiles: allLocalProfiles,
         localMeasurements: allLocalMeasurements,
+        localBodyTape: allLocalBodyTape,
         remoteBundle: remoteBundle,
       );
       if (outcome.profilesToUpsert.isNotEmpty ||
-          outcome.measurementsToUpsert.isNotEmpty) {
+          outcome.measurementsToUpsert.isNotEmpty ||
+          outcome.bodyTapeToUpsert.isNotEmpty) {
         await _applySyncUpsertsInCurrentTransaction(
           profiles: outcome.profilesToUpsert,
           measurements: outcome.measurementsToUpsert,
+          bodyTapeMeasurements: outcome.bodyTapeToUpsert,
         );
       }
       return outcome;
@@ -577,6 +651,7 @@ class MeasurementRepository {
   Future<void> _applySyncUpsertsInCurrentTransaction({
     required List<UserProfile> profiles,
     required List<Measurement> measurements,
+    List<BodyTapeMeasurement> bodyTapeMeasurements = const [],
   }) async {
     for (final p in profiles) {
       await upsertProfile(p);
@@ -603,6 +678,13 @@ class MeasurementRepository {
         }
       }
     }
+    if (bodyTapeMeasurements.isNotEmpty) {
+      for (final b in bodyTapeMeasurements) {
+        await _db
+            .into(_db.bodyTapeMeasurements)
+            .insertOnConflictUpdate(_toBodyTapeCompanion(b));
+      }
+    }
 
     // Reconciliar perfiles primarios duplicados (ej. instalaciones previas
     // donde Windows y Android generaron UUIDs distintos por defecto).
@@ -625,6 +707,14 @@ class MeasurementRepository {
           _db.measurements,
         )..where((t) => t.userId.equals(loser.uuid))).write(
           MeasurementsCompanion(
+            userId: Value(winner.uuid),
+            updatedAtUtc: Value(now),
+          ),
+        );
+        await (_db.update(
+          _db.bodyTapeMeasurements,
+        )..where((t) => t.userId.equals(loser.uuid))).write(
+          BodyTapeMeasurementsCompanion(
             userId: Value(winner.uuid),
             updatedAtUtc: Value(now),
           ),
@@ -739,6 +829,36 @@ class MeasurementRepository {
       frameCounter: row.frameCounter,
       deviceTimestamp: row.deviceTimestamp,
       rawPayload: row.rawPayload,
+    );
+  }
+
+  BodyTapeMeasurementsCompanion _toBodyTapeCompanion(BodyTapeMeasurement item) {
+    return BodyTapeMeasurementsCompanion(
+      uuid: Value(item.uuid),
+      userId: Value(item.userId),
+      measuredAtUtc: Value(item.measuredAtUtc.toUtc()),
+      updatedAtUtc: Value(item.updatedAtUtc.toUtc()),
+      deletedAtUtc: Value(item.deletedAtUtc?.toUtc()),
+      chestCm: Value(item.chestCm),
+      waistCm: Value(item.waistCm),
+      hipsCm: Value(item.hipsCm),
+      thighCm: Value(item.thighCm),
+      note: Value(item.note),
+    );
+  }
+
+  BodyTapeMeasurement _mapBodyTape(BodyTapeMeasurementRow row) {
+    return BodyTapeMeasurement(
+      uuid: row.uuid,
+      userId: row.userId,
+      measuredAtUtc: row.measuredAtUtc.toUtc(),
+      updatedAtUtc: row.updatedAtUtc.toUtc(),
+      deletedAtUtc: row.deletedAtUtc?.toUtc(),
+      chestCm: row.chestCm,
+      waistCm: row.waistCm,
+      hipsCm: row.hipsCm,
+      thighCm: row.thighCm,
+      note: row.note,
     );
   }
 }

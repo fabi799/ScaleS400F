@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../models/body_tape_measurement.dart';
 import '../models/measurement.dart';
 import '../models/user_profile.dart';
 
@@ -13,6 +14,7 @@ class SyncBundle {
     this.serverCursorUtc,
     required this.profiles,
     required this.measurements,
+    this.bodyTapeMeasurements = const [],
   });
 
   final int schemaVersion;
@@ -22,6 +24,7 @@ class SyncBundle {
   final DateTime? serverCursorUtc;
   final List<UserProfile> profiles;
   final List<Measurement> measurements;
+  final List<BodyTapeMeasurement> bodyTapeMeasurements;
 
   Map<String, dynamic> toJson() => {
     'schema_version': schemaVersion,
@@ -31,6 +34,9 @@ class SyncBundle {
     'server_cursor_utc': serverCursorUtc?.toUtc().toIso8601String(),
     'profiles': profiles.map(_profileToJson).toList(),
     'measurements': measurements.map(_measurementToJson).toList(),
+    'body_tape_measurements': bodyTapeMeasurements
+        .map((e) => e.toJson())
+        .toList(),
   };
 
   factory SyncBundle.fromJson(Map<String, dynamic> json) {
@@ -42,6 +48,11 @@ class SyncBundle {
         (json['measurements'] as List<dynamic>? ?? const [])
             .whereType<Map<String, dynamic>>()
             .map(_measurementFromJson)
+            .toList();
+    final bodyTapeList =
+        (json['body_tape_measurements'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(BodyTapeMeasurement.fromJson)
             .toList();
 
     return SyncBundle(
@@ -57,6 +68,7 @@ class SyncBundle {
           : null,
       profiles: profilesList,
       measurements: measurementsList,
+      bodyTapeMeasurements: bodyTapeList,
     );
   }
 
