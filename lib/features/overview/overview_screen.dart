@@ -44,19 +44,19 @@ class OverviewScreen extends ConsumerWidget {
                   const Icon(Icons.monitor_weight_outlined, size: 56),
                   const SizedBox(height: 12),
                   Text(
-                    'Aún no hay pesajes registrados',
+                    'Aún no hay pesajes reales registrados',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Lanza un pesaje simulado o carga el histórico demo desde Ajustes.',
+                    'Súbete a la báscula S400, importa tu histórico de Xiaomi desde Ajustes o activa el Modo Simulador si quieres ver datos de prueba.',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: onStartSimulatedWeighIn,
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Simular pesaje'),
+                    icon: const Icon(Icons.monitor_weight_outlined),
+                    label: const Text('Nuevo pesaje'),
                   ),
                 ],
               ),
@@ -331,8 +331,30 @@ class _HeroOverviewCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     Chip(
-                      avatar: const Icon(Icons.storage_outlined, size: 16),
-                      label: Text(latest.captureSource.label),
+                      avatar: Icon(
+                        latest.captureSource == CaptureSource.mock
+                            ? Icons.science_outlined
+                            : Icons.storage_outlined,
+                        size: 16,
+                        color: latest.captureSource == CaptureSource.mock
+                            ? AppColors.warning
+                            : null,
+                      ),
+                      backgroundColor:
+                          latest.captureSource == CaptureSource.mock
+                          ? AppColors.warning.withValues(alpha: 0.16)
+                          : null,
+                      label: Text(
+                        latest.captureSource == CaptureSource.mock
+                            ? 'Datos de simulación'
+                            : latest.captureSource.label,
+                        style: latest.captureSource == CaptureSource.mock
+                            ? const TextStyle(
+                                color: AppColors.warning,
+                                fontWeight: FontWeight.w700,
+                              )
+                            : null,
+                      ),
                     ),
                     ActionChip(
                       avatar: const Icon(Icons.wifi_tethering, size: 16),

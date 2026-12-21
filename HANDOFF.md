@@ -3,12 +3,12 @@
 > Actualiza este documento al finalizar cada sesión de trabajo en Antigravity para que cualquier agente o nueva conversación retome el proyecto sin fricción.
 
 ## Estado Actual
-- **Fase activa:** **Fase 4 / v1.0.0 COMPLETADA** — Aplicación lista para publicación del primer Release (`v1.0.0`)
+- **Fase activa:** **Fase 4 / v1.0.1 PUBLICADA** — Separación de datos reales vs simulación + pulido BLE Android verificados en dispositivo físico S400
 - **Stack seleccionado:** Flutter `3.50.3` (Dart `3.14.3`) — Android (BLE real S400 + Health Connect + cliente LAN Sync) + Windows (Centro de Análisis + Servidor LAN Sync sin pila BLE)
 - **Repositorio Git remoto:** `https://github.com/fabi799/ScaleS400F` (Público, licencia MIT, rama `main`)
 - **Sincronización Móvil ↔ PC (ADR-005):** **Implementada Opción A — LAN Sync Wi-Fi "Plus"** (puerto fijo `41401`, triple descubrimiento IP cacheada + UDP `41400` + mDNS, QR de emparejamiento, cifrado AEAD `AES-256-GCM` + anti-replay, merge determinista atómico).
-- **GitHub Actions CI/CD:** `.github/workflows/ci.yml` y `.github/workflows/release.yml` activos y fijados a Flutter `3.50.3` (aplicando las 3 correcciones de auditoría de `docs/GITHUB_ACTIONS.md`).
-- **Última actualización:** 2026-12-21 — Cierre de Fase 4 (Calendario Mensual, Comparador, Modo Invitado, Atajos Windows, Personalización Dashboard, Actualizaciones GitHub Releases y `release.yml`)
+- **GitHub Actions CI/CD:** `.github/workflows/ci.yml` y `.github/workflows/release.yml` activos y fijados a Flutter `3.50.3`. Release `v1.0.0` y `v1.0.1` publicados.
+- **Última actualización:** 2026-12-21 — Hotfix `v1.0.1` (ocultación/borrado de datos demo, badges de origen en Historial, exclusión de `mock` en LAN Sync y pulido BLE Android)
 
 ## Completado Hasta Ahora
 - [x] **Fase 0:** Auditoría de los 9 repositorios, especificación BLE S400, arquitectura, ADRs y gobernanza.

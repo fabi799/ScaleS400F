@@ -251,10 +251,14 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
   @override
   Widget build(BuildContext context) {
     final transport = ref.watch(scaleTransportProvider);
+    final creds = ref.watch(scaleCredentialsProvider).value;
     final theme = Theme.of(context);
     final r = _reading;
     final stable = r?.isStable ?? false;
     final isRealAndroidBle = transport is AndroidBleS400Transport;
+    final modeSuffix = isRealAndroidBle && creds != null
+        ? ' · ${creds.captureMode.title.split(' ').take(2).join(' ')}'
+        : '';
 
     return Scaffold(
       appBar: AppBar(
@@ -262,12 +266,15 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
         actions: [
           IconButton(
             tooltip: 'Configurar BLE S400',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
+            onPressed: () async {
+              final changed = await Navigator.of(context).push<bool>(
+                MaterialPageRoute<bool>(
                   builder: (_) => const BleOnboardingScreen(),
                 ),
               );
+              if (changed == true && mounted) {
+                _startCapture();
+              }
             },
             icon: const Icon(Icons.bluetooth_searching),
           ),
@@ -292,7 +299,7 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
                         size: 16,
                       ),
                       label: Text(
-                        '${transport.transportName} · ${_connState.label}',
+                        '${transport.transportName}$modeSuffix · ${_connState.label}',
                       ),
                     ),
                   ),
@@ -353,12 +360,16 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
                           label: const Text('Reintentar'),
                         ),
                         OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const BleOnboardingScreen(),
-                              ),
-                            );
+                          onPressed: () async {
+                            final changed = await Navigator.of(context)
+                                .push<bool>(
+                                  MaterialPageRoute<bool>(
+                                    builder: (_) => const BleOnboardingScreen(),
+                                  ),
+                                );
+                            if (changed == true && mounted) {
+                              _startCapture();
+                            }
                           },
                           icon: const Icon(Icons.tune),
                           label: const Text('Onboarding BLE'),

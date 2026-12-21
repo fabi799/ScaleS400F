@@ -57,4 +57,48 @@ void main() {
       expect(list.length, 1);
     },
   );
+
+  test(
+    'deleteMockHistory removes only mock measurements and sync excludes mock',
+    () async {
+      final profile = await repo.getOrCreateDefaultProfile();
+      final now = DateTime.utc(2026, 12, 21, 9, 0);
+
+      await repo.upsertMeasurement(
+        Measurement(
+          uuid: 'mock-1',
+          userId: profile.uuid,
+          measuredAtUtc: now.subtract(const Duration(days: 1)),
+          updatedAtUtc: now,
+          sourceDeviceId: 'mock',
+          captureSource: CaptureSource.mock,
+          evaluationSource: EvaluationSource.formulaFallback,
+          weightKg: 75.0,
+          tags: const ['Ayunas'],
+        ),
+      );
+      await repo.upsertMeasurement(
+        Measurement(
+          uuid: 'real-ble-1',
+          userId: profile.uuid,
+          measuredAtUtc: now,
+          updatedAtUtc: now,
+          sourceDeviceId: 'android-ble',
+          captureSource: CaptureSource.bleGattLive,
+          evaluationSource: EvaluationSource.formulaFallback,
+          weightKg: 76.2,
+          tags: const ['Ayunas'],
+        ),
+      );
+
+      final syncList = await repo.getAllMeasurementsForSync();
+      expect(syncList.map((m) => m.uuid).toList(), ['real-ble-1']);
+
+      final removed = await repo.deleteMockHistory(profile.uuid);
+      expect(removed, 1);
+
+      final remaining = await repo.watchActiveMeasurements(profile.uuid).first;
+      expect(remaining.map((m) => m.uuid).toList(), ['real-ble-1']);
+    },
+  );
 }

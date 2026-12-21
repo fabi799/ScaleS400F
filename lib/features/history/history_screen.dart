@@ -26,21 +26,36 @@ class HistoryScreen extends ConsumerStatefulWidget {
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
 }
 
+enum _SourceGroupFilter { ble, imported, manual, mock }
+
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   String? _tagFilter;
-  CaptureSource? _sourceFilter;
+  _SourceGroupFilter? _sourceFilter;
   _HistorySubView _subView = _HistorySubView.list;
+
+  bool _matchesSource(Measurement m, _SourceGroupFilter filter) {
+    return switch (filter) {
+      _SourceGroupFilter.ble =>
+        m.captureSource == CaptureSource.bleGattLive ||
+            m.captureSource == CaptureSource.bleGattOffline ||
+            m.captureSource == CaptureSource.blePassive,
+      _SourceGroupFilter.imported => m.captureSource == CaptureSource.imported,
+      _SourceGroupFilter.manual => m.captureSource == CaptureSource.manual,
+      _SourceGroupFilter.mock => m.captureSource == CaptureSource.mock,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final measurements =
         ref.watch(measurementsStreamProvider).value ?? const [];
     final profile = ref.watch(activeProfileProvider).value;
+    final showMock = ref.watch(simulatorEnabledProvider);
     final theme = Theme.of(context);
 
     final filtered = measurements.where((m) {
       if (_tagFilter != null && !m.tags.contains(_tagFilter)) return false;
-      if (_sourceFilter != null && m.captureSource != _sourceFilter) {
+      if (_sourceFilter != null && !_matchesSource(m, _sourceFilter!)) {
         return false;
       }
       return true;
@@ -98,12 +113,40 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           setState(() => _tagFilter = sel ? tag : null),
                     ),
                   FilterChip(
-                    label: const Text('Manual'),
-                    selected: _sourceFilter == CaptureSource.manual,
+                    label: const Text('Báscula BLE'),
+                    selected: _sourceFilter == _SourceGroupFilter.ble,
                     onSelected: (sel) => setState(
-                      () => _sourceFilter = sel ? CaptureSource.manual : null,
+                      () => _sourceFilter = sel ? _SourceGroupFilter.ble : null,
                     ),
                   ),
+                  FilterChip(
+                    label: const Text('Importado'),
+                    selected: _sourceFilter == _SourceGroupFilter.imported,
+                    onSelected: (sel) => setState(
+                      () => _sourceFilter = sel
+                          ? _SourceGroupFilter.imported
+                          : null,
+                    ),
+                  ),
+                  FilterChip(
+                    label: const Text('Manual'),
+                    selected: _sourceFilter == _SourceGroupFilter.manual,
+                    onSelected: (sel) => setState(
+                      () => _sourceFilter = sel
+                          ? _SourceGroupFilter.manual
+                          : null,
+                    ),
+                  ),
+                  if (showMock)
+                    FilterChip(
+                      label: const Text('Simulador'),
+                      selected: _sourceFilter == _SourceGroupFilter.mock,
+                      onSelected: (sel) => setState(
+                        () => _sourceFilter = sel
+                            ? _SourceGroupFilter.mock
+                            : null,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -340,6 +383,7 @@ class _HistoryRowCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
+                  _SourceOriginChip(source: measurement.captureSource),
                   if (measurement.fatPercent != null)
                     Chip(
                       label: Text(
@@ -380,6 +424,41 @@ class _HistoryRowCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SourceOriginChip extends StatelessWidget {
+  const _SourceOriginChip({required this.source});
+
+  final CaptureSource source;
+
+  @override
+  Widget build(BuildContext context) {
+    final isMock = source == CaptureSource.mock;
+    final icon = switch (source) {
+      CaptureSource.bleGattLive ||
+      CaptureSource.bleGattOffline ||
+      CaptureSource.blePassive => Icons.bluetooth,
+      CaptureSource.imported => Icons.file_download_done,
+      CaptureSource.manual => Icons.edit_outlined,
+      CaptureSource.mock => Icons.science_outlined,
+    };
+
+    return Chip(
+      avatar: Icon(icon, size: 14, color: isMock ? AppColors.warning : null),
+      backgroundColor: isMock
+          ? AppColors.warning.withValues(alpha: 0.16)
+          : null,
+      label: Text(
+        source.label,
+        style: isMock
+            ? const TextStyle(
+                color: AppColors.warning,
+                fontWeight: FontWeight.w600,
+              )
+            : null,
       ),
     );
   }

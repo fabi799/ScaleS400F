@@ -4,8 +4,8 @@ enum BleCaptureMode {
   afterWeighIn(
     'after_weigh_in',
     'After-Weigh-In + Pasivo (Recomendado)',
-    'Muestra peso en vivo desde anuncios 0xFE95 y descarga tras el pesaje '
-        'la evaluación nativa completa de la S400 (Body Score, Body Type, FC).',
+    'Escucha sin conexión durante el pesaje y descarga al terminar la evaluación '
+        'nativa completa de la S400 (sin peso en tiempo real; usa Live GATT para verlo en directo).',
   ),
   liveGatt(
     'live_gatt',

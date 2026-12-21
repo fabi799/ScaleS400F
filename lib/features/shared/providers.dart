@@ -19,7 +19,6 @@ import '../../domain/models/measurement.dart';
 import '../../domain/models/metric_definition.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/sync/sync_models.dart';
-import '../../domain/transport/mock_scale_transport.dart';
 import '../../domain/transport/scale_transport.dart';
 import '../../platform/desktop/noop_health_gateway.dart';
 import '../../platform/health_android/health_connect_gateway.dart';
@@ -234,21 +233,11 @@ final diagnosticLogsStreamProvider =
           .watchDiagnosticLogs(category: category);
     });
 
-/// Inicializa el perfil por defecto y siembra 12 meses de histórico demo
-/// la primera vez que la base de datos está vacía.
+/// Inicializa el perfil por defecto en SQLite sin inyectar datos simulados
+/// automáticamente (los datos demo se cargan solo bajo demanda desde Ajustes).
 final appBootstrapProvider = FutureProvider<UserProfile>((ref) async {
   final repo = ref.watch(measurementRepositoryProvider);
-  final profile = await repo.getOrCreateDefaultProfile();
-  final count = await repo.countActiveMeasurements(profile.uuid);
-  if (count == 0) {
-    final mock = MockScaleTransport(
-      calculator: ref.read(bodyCompositionCalculatorProvider),
-    );
-    final demoHistory = mock.generate12MonthHistory(profile: profile);
-    await repo.insertBatch(demoHistory);
-    await mock.dispose();
-  }
-  return profile;
+  return repo.getOrCreateDefaultProfile();
 });
 
 final activeProfileProvider = StreamProvider<UserProfile?>((ref) {
@@ -261,13 +250,20 @@ final activeProfileProvider = StreamProvider<UserProfile?>((ref) {
 
 final measurementsStreamProvider = StreamProvider<List<Measurement>>((ref) {
   final profileAsync = ref.watch(activeProfileProvider);
+  final showMock = ref.watch(simulatorEnabledProvider);
   final profile = profileAsync.value;
   if (profile == null) {
     return Stream.value(const <Measurement>[]);
   }
-  return ref
+  final stream = ref
       .watch(measurementRepositoryProvider)
       .watchActiveMeasurements(profile.uuid);
+  if (showMock) {
+    return stream;
+  }
+  return stream.map(
+    (list) => list.where((m) => m.captureSource != CaptureSource.mock).toList(),
+  );
 });
 
 final overviewSummaryProvider = Provider<OverviewSummary>((ref) {

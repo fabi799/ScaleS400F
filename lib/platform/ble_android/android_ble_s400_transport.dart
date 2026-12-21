@@ -26,9 +26,10 @@ class _FlutterBluePlusGattLink implements S400GattLink {
   final _subs = <StreamSubscription<List<int>>>[];
 
   Future<void> subscribeAll() async {
-    for (final entry in _chars.entries) {
-      final uuid = entry.key;
-      final char = entry.value;
+    for (final rawUuid in S400Constants.notifyCharacteristicUuids) {
+      final uuid = rawUuid.toLowerCase();
+      final char = _chars[uuid];
+      if (char == null) continue;
       if (char.properties.notify || char.properties.indicate) {
         try {
           await char.setNotifyValue(true);
@@ -65,7 +66,10 @@ class _FlutterBluePlusGattLink implements S400GattLink {
     if (char == null) {
       throw S400AuthException('Característica GATT no encontrada: $charUuid');
     }
-    await char.write(data.toList(), withoutResponse: true);
+    await char.write(
+      data.toList(),
+      withoutResponse: char.properties.writeWithoutResponse,
+    );
   }
 
   Future<void> dispose() async {
@@ -212,12 +216,15 @@ class AndroidBleS400Transport implements ScaleTransport {
           'Súbete a la báscula (modo After-Weigh-In: sin conexión activa)...',
     );
 
-    final controller = StreamController<ScaleLiveReading>();
     StreamSubscription<List<ScanResult>>? scanSub;
 
-    await FlutterBluePlus.startScan(timeout: const Duration(seconds: 45));
+    await FlutterBluePlus.startScan(
+      timeout: const Duration(seconds: 45),
+      continuousUpdates: true,
+      androidScanMode: AndroidScanMode.lowLatency,
+    );
     scanSub = FlutterBluePlus.scanResults.listen((results) {
-      if (_stopped || controller.isClosed) return;
+      if (_stopped) return;
       for (final r in results) {
         if (normalizeMac(r.device.remoteId.str) != targetMac) continue;
         final serviceData = _extractFe95Data(r.advertisementData);
@@ -239,18 +246,6 @@ class AndroidBleS400Transport implements ScaleTransport {
             _passiveAcc.addReading(reading);
             if (reading.weightKg != null) {
               lastWeight = reading.weightKg!;
-            }
-            if (!controller.isClosed) {
-              controller.add(
-                ScaleLiveReading(
-                  weightKg: lastWeight,
-                  isStable: reading.isStabilized,
-                  progress: reading.isStabilized ? 0.75 : 0.45,
-                  statusMessage: reading.isStabilized
-                      ? 'Pesaje detectado · Esperando evaluación nativa S400...'
-                      : 'Pesaje detectado por broadcast 0xFE95...',
-                ),
-              );
             }
           }
         }
@@ -277,7 +272,6 @@ class AndroidBleS400Transport implements ScaleTransport {
       }
     } finally {
       await scanSub.cancel();
-      await controller.close();
       await _safeStopScan();
     }
 
@@ -335,7 +329,11 @@ class AndroidBleS400Transport implements ScaleTransport {
       statusMessage: 'Escuchando anuncios cifrados MiBeacon 0xFE95...',
     );
 
-    await FlutterBluePlus.startScan(timeout: const Duration(seconds: 40));
+    await FlutterBluePlus.startScan(
+      timeout: const Duration(seconds: 40),
+      continuousUpdates: true,
+      androidScanMode: AndroidScanMode.lowLatency,
+    );
     final sub = FlutterBluePlus.scanResults.listen((results) {
       for (final r in results) {
         if (normalizeMac(r.device.remoteId.str) != targetMac) continue;
@@ -429,6 +427,7 @@ class AndroidBleS400Transport implements ScaleTransport {
         license: License.nonprofit,
         timeout: S400Constants.connectTimeout,
       );
+      logger.info('BLE', 'Conectado por GATT a ${creds.mac}');
       link = await _discoverAndSubscribe(device);
 
       _setState(ScaleConnectionState.authenticating);
@@ -444,6 +443,7 @@ class AndroidBleS400Transport implements ScaleTransport {
         loginToken: hexToBytes(creds.loginToken),
       );
       await session.login();
+      logger.info('BLE', 'Login Mi Home v2 completado (Live GATT)');
 
       _setState(ScaleConnectionState.liveStreaming);
       yield const ScaleLiveReading(

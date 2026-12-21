@@ -154,11 +154,8 @@ class MeasurementRepository {
     });
   }
 
-  Future<void> replaceMockHistory({
-    required String userId,
-    required List<Measurement> newItems,
-  }) async {
-    await _db.transaction(() async {
+  Future<int> deleteMockHistory(String userId) async {
+    return _db.transaction(() async {
       final mockIds =
           await (_db.select(_db.measurements)..where(
                 (t) =>
@@ -176,7 +173,15 @@ class MeasurementRepository {
           _db.measurements,
         )..where((t) => t.uuid.isIn(mockIds))).go();
       }
+      return mockIds.length;
     });
+  }
+
+  Future<void> replaceMockHistory({
+    required String userId,
+    required List<Measurement> newItems,
+  }) async {
+    await deleteMockHistory(userId);
     await insertBatch(newItems);
   }
 
@@ -395,7 +400,13 @@ class MeasurementRepository {
   }) async {
     final q = _db.select(_db.measurements);
     if (sinceUtc != null) {
-      q.where((t) => t.updatedAtUtc.isBiggerOrEqualValue(sinceUtc.toUtc()));
+      q.where(
+        (t) =>
+            t.captureSource.isNotValue(CaptureSource.mock.wire) &
+            t.updatedAtUtc.isBiggerOrEqualValue(sinceUtc.toUtc()),
+      );
+    } else {
+      q.where((t) => t.captureSource.isNotValue(CaptureSource.mock.wire));
     }
     final rows = await q.get();
     if (rows.isEmpty) return const [];

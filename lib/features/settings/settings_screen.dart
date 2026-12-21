@@ -197,7 +197,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Modo Simulador Xiaomi S400'),
                         subtitle: Text(
-                          'Transporte activo: ${transport.transportName}',
+                          'Transporte: ${transport.transportName} · Al apagarlo se ocultan los datos demo',
                         ),
                         value: simEnabled,
                         onChanged: (v) => ref
@@ -212,14 +212,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           FilledButton.tonalIcon(
                             onPressed: widget.onStartSimulatedWeighIn,
                             icon: const Icon(Icons.play_arrow),
-                            label: const Text('Simular pesaje en vivo'),
+                            label: const Text('Nuevo pesaje'),
                           ),
                           OutlinedButton.icon(
                             onPressed: profile == null || _busy
                                 ? null
                                 : () => _regenerate12Months(profile),
                             icon: const Icon(Icons.auto_graph),
-                            label: const Text('Regenerar 12 meses demo'),
+                            label: const Text('Cargar 12 meses demo'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: profile == null || _busy
+                                ? null
+                                : () => _deleteMockData(profile),
+                            icon: const Icon(Icons.delete_sweep_outlined),
+                            label: const Text('Eliminar datos de simulación'),
                           ),
                           OutlinedButton.icon(
                             onPressed: _busy ? null : _createBackupNow,
@@ -421,10 +428,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           .read(measurementRepositoryProvider)
           .replaceMockHistory(userId: profile.uuid, newItems: items);
       await mock.dispose();
+      ref.read(simulatorEnabledProvider.notifier).setEnabled(true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${items.length} pesajes sintéticos cargados (12M).'),
+          content: Text(
+            '${items.length} pesajes de simulación cargados (12M).',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteMockData(UserProfile profile) async {
+    setState(() => _busy = true);
+    try {
+      final removed = await ref
+          .read(measurementRepositoryProvider)
+          .deleteMockHistory(profile.uuid);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            removed > 0
+                ? 'Eliminados $removed pesajes de simulación. Tus datos reales no se han tocado.'
+                : 'No había datos de simulación guardados.',
+          ),
         ),
       );
     } finally {

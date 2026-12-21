@@ -4,6 +4,17 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+- **Separación estricta entre datos de simulación y datos reales:**
+  - Al desactivar `Modo Simulador Xiaomi S400`, los datos simulados (`Simulador`) se ocultan inmediatamente de Dashboard, Gráficas, Calendario, Comparador e Historial.
+  - Se elimina el sembrado automático de 12 meses de datos demo al arrancar la app vacía (ahora solo se cargan bajo demanda desde **Ajustes → Cargar 12 meses demo**).
+  - Nuevo botón **Eliminar datos de simulación** en Ajustes (`MeasurementRepository.deleteMockHistory`) para borrar permanentemente los registros `mock` sin tocar datos reales de báscula, importados ni manuales.
+  - `getAllMeasurementsForSync` excluye siempre los registros `mock` para que nunca se sincronicen entre Android y Windows.
+- **Origen visible en cada medición:** `_HistoryRowCard` muestra un `Chip` identificativo de origen (`BLE GATT Live`, `Backfill S400`, `Importado`, `Manual`, `Simulador`) y filtros rápidos por origen en Historial.
+- **Pulido Android BLE:** suscripción únicamente a las 6 características del servicio Xiaomi `0xFE95`, respeto de `writeWithoutResponse`, `continuousUpdates: true` + `AndroidScanMode.lowLatency` en escaneo pasivo, y reinicio automático de captura al volver de `Onboarding BLE`.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added (Fase 4 — Pulido Pro, Calendario Mensual, Comparador, Modo Invitado y Release Workflow)
