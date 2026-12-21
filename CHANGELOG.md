@@ -4,6 +4,13 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-21
+
+### Fixed
+- **UI Android (`LanSyncScreen`):** Reemplazado el `ListTile` con 4 acciones en `trailing` de la sección *Dispositivos emparejados* por una tarjeta responsive en dos filas (cabecera con icono + nombre completo + IP/última sync arriba, botones en `Wrap` debajo) para evitar que el nombre del PC se muestre letra a letra en vertical en pantallas móviles estrechas.
+- Envuelto el título *Sincronizar con PC (Cliente LAN)* en `Expanded` para evitar desbordamientos horizontales en móvil.
+- Añadido test de regresión en ancho móvil (`360×800`) en `test/sync/lan_sync_screen_test.dart` (**55 tests en verde**).
+
 ## [1.0.3] - 2026-12-21
 
 ### Fixed (Remediación de Auditoría Técnica)

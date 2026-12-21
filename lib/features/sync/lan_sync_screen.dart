@@ -378,10 +378,12 @@ class _LanSyncScreenState extends ConsumerState<LanSyncScreen> {
                               color: theme.colorScheme.primary,
                             ),
                             const SizedBox(width: 10),
-                            Text(
-                              'Sincronizar con PC (Cliente LAN)',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                            Expanded(
+                              child: Text(
+                                'Sincronizar con PC (Cliente LAN)',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -458,67 +460,142 @@ class _LanSyncScreenState extends ConsumerState<LanSyncScreen> {
                               );
                             }
                             return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 for (final p in peers)
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(Icons.devices),
-                                    title: Text(p.displayName),
-                                    subtitle: Text(
-                                      '${p.lastKnownIp ?? 'IP pendiente'}:${p.port}'
-                                      '${p.lastSyncCursorUtc != null ? ' · Últ. sync: ${DateFormat('dd/MM HH:mm').format(p.lastSyncCursorUtc!.toLocal())}' : ''}',
-                                    ),
-                                    trailing: Wrap(
-                                      spacing: 6,
-                                      children: [
-                                        FilledButton.tonal(
-                                          onPressed: _busy
-                                              ? null
-                                              : () => _syncNow(p),
-                                          child: const Text('Sincronizar'),
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color:
+                                              theme.colorScheme.outlineVariant,
                                         ),
-                                        IconButton(
-                                          tooltip: 'Editar IP/Puerto',
-                                          onPressed: _busy
-                                              ? null
-                                              : () => _editPeerEndpoint(p),
-                                          icon: const Icon(Icons.edit_outlined),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Resync completo',
-                                          onPressed: _busy
-                                              ? null
-                                              : () => _syncNow(
-                                                  p,
-                                                  fullResync: true,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Icon(
+                                                Icons.devices,
+                                                color:
+                                                    theme.colorScheme.primary,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      p.displayName,
+                                                      style: theme
+                                                          .textTheme
+                                                          .titleSmall
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                          ),
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      '${p.lastKnownIp ?? 'IP pendiente'}:${p.port}'
+                                                      '${p.lastSyncCursorUtc != null ? ' · Últ. sync: ${DateFormat('dd/MM HH:mm').format(p.lastSyncCursorUtc!.toLocal())}' : ''}',
+                                                      style: theme
+                                                          .textTheme
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                            color: theme
+                                                                .colorScheme
+                                                                .onSurface
+                                                                .withValues(
+                                                                  alpha: 0.72,
+                                                                ),
+                                                          ),
+                                                    ),
+                                                  ],
                                                 ),
-                                          icon: const Icon(Icons.sync_problem),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Desvincular',
-                                          onPressed: _busy
-                                              ? null
-                                              : () async {
-                                                  await ref
-                                                      .read(
-                                                        credentialsStoreProvider,
-                                                      )
-                                                      .deleteLanPeerSecret(
-                                                        p.peerDeviceId,
-                                                      );
-                                                  await ref
-                                                      .read(
-                                                        measurementRepositoryProvider,
-                                                      )
-                                                      .deleteSyncPeer(
-                                                        p.peerDeviceId,
-                                                      );
-                                                },
-                                          icon: const Icon(
-                                            Icons.link_off_outlined,
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 6,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              FilledButton.tonalIcon(
+                                                onPressed: _busy
+                                                    ? null
+                                                    : () => _syncNow(p),
+                                                icon: const Icon(
+                                                  Icons.sync,
+                                                  size: 18,
+                                                ),
+                                                label: const Text(
+                                                  'Sincronizar',
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Editar IP/Puerto',
+                                                onPressed: _busy
+                                                    ? null
+                                                    : () =>
+                                                          _editPeerEndpoint(p),
+                                                icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Resync completo',
+                                                onPressed: _busy
+                                                    ? null
+                                                    : () => _syncNow(
+                                                        p,
+                                                        fullResync: true,
+                                                      ),
+                                                icon: const Icon(
+                                                  Icons.sync_problem,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Desvincular',
+                                                onPressed: _busy
+                                                    ? null
+                                                    : () async {
+                                                        await ref
+                                                            .read(
+                                                              credentialsStoreProvider,
+                                                            )
+                                                            .deleteLanPeerSecret(
+                                                              p.peerDeviceId,
+                                                            );
+                                                        await ref
+                                                            .read(
+                                                              measurementRepositoryProvider,
+                                                            )
+                                                            .deleteSyncPeer(
+                                                              p.peerDeviceId,
+                                                            );
+                                                      },
+                                                icon: const Icon(
+                                                  Icons.link_off_outlined,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                               ],
