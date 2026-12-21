@@ -9,6 +9,7 @@ import '../../core/security/scale_credentials.dart';
 import '../../core/security/secure_credentials_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/updates/release_update_checker.dart';
+import '../../core/updates/release_update_installer.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_backup_service.dart';
 import '../../data/export/data_exporter.dart';
@@ -161,6 +162,10 @@ final comparisonEngineProvider = Provider<ComparisonEngine>((ref) {
 
 final releaseUpdateCheckerProvider = Provider<ReleaseUpdateChecker>((ref) {
   return const ReleaseUpdateChecker();
+});
+
+final releaseUpdateInstallerProvider = Provider<ReleaseUpdateInstaller>((ref) {
+  return const ReleaseUpdateInstaller();
 });
 
 class DashboardCustomizationState {

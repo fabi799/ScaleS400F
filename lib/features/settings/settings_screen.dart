@@ -1,9 +1,13 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/updates/release_update_checker.dart';
+import '../../core/updates/release_update_installer.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/transport/mock_scale_transport.dart';
 import '../../platform/platform_registry.dart';
@@ -382,12 +386,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const SizedBox(height: 14),
                       const Divider(),
                       const SizedBox(height: 10),
-                      Row(
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Expanded(
-                            child: Text(
-                              'Versión v${ReleaseUpdateChecker.currentAppVersion} · GitHub Releases (${ReleaseUpdateChecker.repoSlug})',
-                            ),
+                          const Text(
+                            'Versión v${ReleaseUpdateChecker.currentAppVersion} · GitHub Releases (${ReleaseUpdateChecker.repoSlug})',
                           ),
                           OutlinedButton.icon(
                             onPressed: _busy ? null : _checkUpdates,
@@ -609,11 +615,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           .read(releaseUpdateCheckerProvider)
           .checkLatestRelease();
       if (!mounted) return;
-      final msg = info.hasUpdate
-          ? 'Nueva versión disponible: ${info.latestVersion} (${info.releaseUrl})'
-          : (info.notesSummary ??
-                'Ya estás en la última versión (${info.currentVersion}).');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      if (!info.hasUpdate) {
+        final msg =
+            info.notesSummary ??
+            'Ya estás en la última versión (v${info.currentVersion}).';
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _ReleaseUpdateDialog(info: info),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -726,6 +740,246 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+}
+
+class _ReleaseUpdateDialog extends ConsumerStatefulWidget {
+  const _ReleaseUpdateDialog({required this.info});
+
+  final ReleaseUpdateInfo info;
+
+  @override
+  ConsumerState<_ReleaseUpdateDialog> createState() =>
+      _ReleaseUpdateDialogState();
+}
+
+class _ReleaseUpdateDialogState extends ConsumerState<_ReleaseUpdateDialog> {
+  bool _working = false;
+  UpdateDownloadProgress? _progress;
+  File? _downloadedFile;
+  String? _statusMessage;
+  String? _errorMessage;
+
+  Future<void> _downloadAndInstall() async {
+    final asset = widget.info.assetForCurrentPlatform();
+    if (asset == null) return;
+
+    setState(() {
+      _working = true;
+      _errorMessage = null;
+      _statusMessage = null;
+    });
+
+    final installer = ref.read(releaseUpdateInstallerProvider);
+    try {
+      var file = _downloadedFile;
+      if (file == null || !await file.exists()) {
+        file = await installer.downloadAndVerifyAsset(
+          asset: asset,
+          checksumAsset: widget.info.checksumAsset,
+          onProgress: (p) {
+            if (mounted) {
+              setState(() => _progress = p);
+            }
+          },
+        );
+        if (!mounted) return;
+        setState(() {
+          _downloadedFile = file;
+          _progress = UpdateDownloadProgress(
+            phase: UpdateInstallPhase.installing,
+            receivedBytes: asset.sizeBytes,
+            totalBytes: asset.sizeBytes,
+          );
+        });
+      }
+
+      final result = await installer.installDownloadedUpdate(
+        file,
+        beforeWindowsExit: () async {
+          await ref.read(appDatabaseProvider).close();
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _working = false;
+        _statusMessage = result.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _working = false;
+        _errorMessage = 'Error al actualizar: $e';
+      });
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes <= 0) return '0 B';
+    final mb = bytes / (1024 * 1024);
+    if (mb >= 1) return '${mb.toStringAsFixed(1)} MB';
+    final kb = bytes / 1024;
+    return '${kb.toStringAsFixed(0)} KB';
+  }
+
+  String _phaseLabel(UpdateDownloadProgress p) {
+    switch (p.phase) {
+      case UpdateInstallPhase.downloading:
+        final pct = p.fraction != null
+            ? ' (${(p.fraction! * 100).round()}%)'
+            : '';
+        final total = p.totalBytes > 0
+            ? ' / ${_formatBytes(p.totalBytes)}'
+            : '';
+        return 'Descargando... ${_formatBytes(p.receivedBytes)}$total$pct';
+      case UpdateInstallPhase.verifying:
+        return 'Verificando integridad SHA-256...';
+      case UpdateInstallPhase.installing:
+        return 'Iniciando instalador...';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final asset = widget.info.assetForCurrentPlatform();
+    final hasDownloaded = _downloadedFile != null;
+
+    return AlertDialog(
+      title: Text('Nueva versión ${widget.info.latestVersion}'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Actual: v${widget.info.currentVersion} → Disponible: ${widget.info.latestVersion}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (asset != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Paquete: ${asset.name} (${_formatBytes(asset.sizeBytes)})',
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (widget.info.checksumAsset != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.verified_user_outlined,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Verificación SHA-256 automática (SHA256SUMS.txt)',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ] else ...[
+                const SizedBox(height: 8),
+                Text(
+                  'No se encontró un paquete instalable para esta plataforma en el release. '
+                  'Puedes descargarlo manualmente desde GitHub Releases.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              if (widget.info.notesSummary != null &&
+                  widget.info.notesSummary!.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    widget.info.notesSummary!,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+              if (_working && _progress != null) ...[
+                const SizedBox(height: 16),
+                LinearProgressIndicator(value: _progress!.fraction),
+                const SizedBox(height: 6),
+                Text(_phaseLabel(_progress!), style: theme.textTheme.bodySmall),
+              ] else if (_working) ...[
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(),
+                const SizedBox(height: 6),
+                Text(
+                  'Preparando descarga...',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              if (_statusMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _statusMessage!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _errorMessage!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _working ? null : () => Navigator.of(context).pop(),
+          child: Text(_statusMessage != null ? 'Cerrar' : 'Más tarde'),
+        ),
+        if (asset != null)
+          FilledButton.icon(
+            onPressed: _working ? null : _downloadAndInstall,
+            icon: Icon(
+              hasDownloaded ? Icons.install_mobile : Icons.download_outlined,
+            ),
+            label: Text(
+              hasDownloaded ? 'Instalar ahora' : 'Descargar e instalar',
+            ),
+          )
+        else
+          FilledButton.tonalIcon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: widget.info.releaseUrl));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Enlace de GitHub Releases copiado.'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.copy),
+            label: const Text('Copiar enlace'),
+          ),
+      ],
+    );
   }
 }
 

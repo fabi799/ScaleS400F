@@ -3,12 +3,12 @@
 > Actualiza este documento al finalizar cada sesión de trabajo en Antigravity para que cualquier agente o nueva conversación retome el proyecto sin fricción.
 
 ## Estado Actual
-- **Fase activa:** **`v1.0.4` PUBLICADA** (Fix UI móvil en `LanSyncScreen` + remediación de auditoría + firma Android release en GitHub Secrets)
+- **Fase activa:** **`v1.0.5` PUBLICADA** (Autoactualizador in-app con SHA-256 para Android y Windows + firma Android release en GitHub Secrets)
 - **Stack seleccionado:** Flutter `3.50.3` (Dart `3.14.3`) — Android (BLE real S400 + Health Connect + cliente LAN Sync) + Windows (Centro de Análisis + Servidor LAN Sync sin pila BLE)
 - **Repositorio Git remoto:** `https://github.com/fabi799/ScaleS400F` (Público, licencia MIT, rama `main`)
 - **Sincronización Móvil ↔ PC (ADR-005):** **Implementada Opción A — LAN Sync Wi-Fi "Plus"** (puerto fijo `41401`, UDP `41400` + IP cacheada + edición manual IP/puerto + QR, cifrado AEAD `AES-256-GCM` + anti-replay, límite HTTP 10 MB, merge determinista en transacción atómica única con cursor de servidor `-5 min` y reemplazo limpio de tags).
 - **GitHub Actions CI/CD:** `.github/workflows/ci.yml` y `.github/workflows/release.yml` (con `concurrency`, firma Android configurada con los 4 GitHub Secrets y sufijo `-debug-signed` solo como fallback) activos y fijados a Flutter `3.50.3`.
-- **Última actualización:** 2026-12-21 — Publicación de `v1.0.4` (`1.0.4+5`): corrección de layout de dispositivos emparejados en Android (`LanSyncScreen`) y test de regresión en ancho móvil (`55 tests`).
+- **Última actualización:** 2026-12-21 — Publicación de `v1.0.5` (`1.0.5+6`): autoactualizador in-app (descarga + verificación SHA-256 + instalación nativa Android/Windows) y **60 tests en verde**.
 
 ## Completado Hasta Ahora
 - [x] **Fase 0:** Auditoría de los 9 repositorios, especificación BLE S400, arquitectura, ADRs y gobernanza.
@@ -23,8 +23,8 @@
   - **Atajos de teclado en Windows (`AppShell`):** `Ctrl+R` (LAN Sync), `Ctrl+E` (Exportación rápida Excel `.xlsx`), `Ctrl+I` (Importar/Exportar) y `Ctrl+N` (Pesaje rápido) con leyenda en `NavigationRail`.
   - **Comprobador manual de actualizaciones (`ReleaseUpdateChecker`):** consulta bajo demanda a GitHub Releases sin telemetría ni polling en segundo plano.
   - **Release Workflow (`.github/workflows/release.yml`) + firma condicional Android (`android/app/build.gradle.kts`):** genera APK firmado (o debug-signed si faltan secrets), ZIP portable Windows y `SHA256SUMS.txt`.
-  - **55 tests en verde** (`dart format`, `flutter analyze --no-pub`, `flutter test`).
+  - **60 tests en verde** (`dart format`, `flutter analyze --no-pub`, `flutter test`).
 
-## Próximos Pasos Exactos (Post-`v1.0.4`)
-1. Verificar en GitHub Actions que el release `v1.0.4` genera `ScaleS400Local-android-1.0.4.apk` firmado con el keystore configurado (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) y el paquete portable Windows.
+## Próximos Pasos Exactos (Post-`v1.0.5`)
+1. Verificar en GitHub Actions que el release `v1.0.5` compila y publica `ScaleS400Local-android-1.0.5.apk` firmado y el ZIP portable Windows con `SHA256SUMS.txt`.
 2. *(En dispositivo físico Android con la báscula S400)* Configurar `MAC`, `ble_key` y `login_token` en **Ajustes → Onboarding BLE S400** y realizar la primera captura real + sincronización LAN con el PC Windows.

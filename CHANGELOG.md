@@ -4,6 +4,16 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-21
+
+### Added
+- **Autoactualizador in-app para Android y Windows (`ReleaseUpdateChecker` + `ReleaseUpdateInstaller`):**
+  - Detección automática del binario correspondiente en GitHub Releases (APK firmado en Android, ZIP portable en Windows) y de `SHA256SUMS.txt`.
+  - Descarga en streaming con barra de progreso en tiempo real, validación estricta de hosts oficiales de GitHub sobre HTTPS y verificación automática de integridad **SHA-256** antes de instalar.
+  - **Android:** instalación directa desde la app mediante `FileProvider` dedicado (`${applicationId}.update_fileprovider`) + `REQUEST_INSTALL_PACKAGES` en `MainActivity.kt` (si falta el permiso de orígenes desconocidos, abre Ajustes y conserva el APK ya descargado para instalar con un toque).
+  - **Windows:** cierre limpio de SQLite, script PowerShell oculto que extrae el ZIP sobre la carpeta portable y relanza automáticamente la app (con fallback al Explorador si la carpeta es de solo lectura).
+  - Diálogo interactivo en **Ajustes → Buscar actualizaciones** y 5 nuevos tests unitarios (**60 tests en verde**).
+
 ## [1.0.4] - 2026-12-21
 
 ### Fixed
