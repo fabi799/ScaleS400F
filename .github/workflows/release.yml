@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   FLUTTER_VERSION: '3.50.3'
   RELEASE_VERSION: ${{ inputs.tag_name || github.ref_name }}
@@ -68,8 +72,10 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
             echo "Release keystore configured."
+            echo "APK_SIGNING_SUFFIX=" >> "$GITHUB_ENV"
           else
             echo "No release keystore secret configured; using debug signing fallback."
+            echo "APK_SIGNING_SUFFIX=-debug-signed" >> "$GITHUB_ENV"
           fi
 
       - run: flutter pub get
@@ -78,7 +84,7 @@ jobs:
       - name: Rename Android APK
         shell: bash
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk "ScaleS400Local-android-${RELEASE_VERSION}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "ScaleS400Local-android-${RELEASE_VERSION}${APK_SIGNING_SUFFIX}.apk"
 
       - uses: actions/upload-artifact@v4
         with:

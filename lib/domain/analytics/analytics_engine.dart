@@ -131,7 +131,11 @@ class AnalyticsEngine {
     return result;
   }
 
-  OverviewSummary buildOverview(List<Measurement> all, UserProfile profile) {
+  OverviewSummary buildOverview(
+    List<Measurement> all,
+    UserProfile profile, {
+    DateTime? nowUtc,
+  }) {
     final valid = filterValid(all, excludeOutliers: true);
     if (valid.isEmpty) {
       return const OverviewSummary(
@@ -151,9 +155,25 @@ class AnalyticsEngine {
     final smaSeries = computeSma7d(valid, (m) => m.weightKg);
     final currentSma7d = smaSeries.last;
 
-    final prev = valid.length >= 2 ? valid[valid.length - 2] : null;
-    final deltaYesterday = prev != null
-        ? latest.weightKg - prev.weightKg
+    // Comparar contra la última medición del día calendario anterior a `latest`
+    final latestLocal = latest.measuredAtUtc.toLocal();
+    final yesterdayDay = DateTime(
+      latestLocal.year,
+      latestLocal.month,
+      latestLocal.day,
+    ).subtract(const Duration(days: 1));
+    Measurement? yesterdayMeas;
+    for (var i = valid.length - 2; i >= 0; i--) {
+      final l = valid[i].measuredAtUtc.toLocal();
+      final day = DateTime(l.year, l.month, l.day);
+      if (day == yesterdayDay) {
+        yesterdayMeas = valid[i];
+        break;
+      }
+      if (day.isBefore(yesterdayDay)) break;
+    }
+    final deltaYesterday = yesterdayMeas != null
+        ? latest.weightKg - yesterdayMeas.weightKg
         : null;
     final deltaSma7d = latest.weightKg - currentSma7d;
 
@@ -171,7 +191,8 @@ class AnalyticsEngine {
         ? latest.weightKg - ref30d.weightKg
         : null;
 
-    final streak = _computeStreakDays(valid);
+    final referenceLocal = (nowUtc ?? DateTime.now().toUtc()).toLocal();
+    final streak = _computeStreakDays(valid, nowLocal: referenceLocal);
     final pace = _computeWeeklyPaceKg(valid);
 
     double? weightProgress;
@@ -440,7 +461,10 @@ class AnalyticsEngine {
     return result;
   }
 
-  int _computeStreakDays(List<Measurement> sorted) {
+  int _computeStreakDays(
+    List<Measurement> sorted, {
+    required DateTime nowLocal,
+  }) {
     final days =
         sorted
             .map((m) {
@@ -451,6 +475,13 @@ class AnalyticsEngine {
             .toList()
           ..sort();
     if (days.isEmpty) return 0;
+
+    final today = DateTime(nowLocal.year, nowLocal.month, nowLocal.day);
+    final gapFromToday = today.difference(days.last).inDays;
+    if (gapFromToday > 1) {
+      // Último pesaje anterior a ayer: racha rota
+      return 0;
+    }
 
     var streak = 1;
     for (var i = days.length - 1; i > 0; i--) {

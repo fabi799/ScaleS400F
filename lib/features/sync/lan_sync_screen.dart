@@ -143,6 +143,75 @@ class _LanSyncScreenState extends ConsumerState<LanSyncScreen> {
     }
   }
 
+  Future<void> _editPeerEndpoint(SyncPeerRecord peer) async {
+    final hostCtrl = TextEditingController(text: peer.lastKnownIp ?? '');
+    final portCtrl = TextEditingController(text: '${peer.port}');
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Editar IP/Puerto · ${peer.displayName}'),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: hostCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Dirección IP o host LAN',
+                  hintText: '192.168.1.42',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: portCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Puerto TCP',
+                  hintText: '41401',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+
+    final newHost = hostCtrl.text.trim();
+    final newPort = int.tryParse(portCtrl.text.trim());
+    hostCtrl.dispose();
+    portCtrl.dispose();
+
+    if (confirmed != true) return;
+    if (newHost.isEmpty || newPort == null || newPort < 1 || newPort > 65535) {
+      if (!mounted) return;
+      setState(
+        () => _statusMsg = 'IP o puerto inválido. Introduce una IP LAN válida y puerto 1–65535.',
+      );
+      return;
+    }
+
+    await ref
+        .read(measurementRepositoryProvider)
+        .updatePeerEndpoint(peer.peerDeviceId, host: newHost, port: newPort);
+    if (!mounted) return;
+    setState(
+      () => _statusMsg =
+          'Dirección actualizada para ${peer.displayName}: $newHost:$newPort.',
+    );
+  }
+
   Future<void> _syncNow(SyncPeerRecord peer, {bool fullResync = false}) async {
     setState(() {
       _busy = true;
@@ -407,6 +476,13 @@ class _LanSyncScreenState extends ConsumerState<LanSyncScreen> {
                                               ? null
                                               : () => _syncNow(p),
                                           child: const Text('Sincronizar'),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Editar IP/Puerto',
+                                          onPressed: _busy
+                                              ? null
+                                              : () => _editPeerEndpoint(p),
+                                          icon: const Icon(Icons.edit_outlined),
                                         ),
                                         IconButton(
                                           tooltip: 'Resync completo',

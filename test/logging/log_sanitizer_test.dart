@@ -16,4 +16,17 @@ void main() {
     expect(sanitized, isNot(contains('mySecretToken123')));
     expect(sanitized, contains('Bearer [REDACTED]'));
   });
+
+  test('M-03: masks LAN pairing URI data and 256-bit Base64 PSK secrets', () {
+    const psk = 'YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=';
+    const raw =
+        'Paired with scales400sync://pair?data=eyJ2IjoxLCJrZXkiOiJzZWNyZXQifQ== '
+        'using key $psk cleanly';
+
+    final sanitized = sanitizeLogMessage(raw);
+    expect(sanitized, contains('scales400sync://pair?data=[REDACTED]'));
+    expect(sanitized, isNot(contains('eyJ2Ijox')));
+    expect(sanitized, isNot(contains(psk)));
+    expect(sanitized, contains('[REDACTED_BASE64_KEY]'));
+  });
 }

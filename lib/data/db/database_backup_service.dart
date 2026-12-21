@@ -26,11 +26,44 @@ class DatabaseBackupService {
     this._db, {
     this.maxBackups = 6,
     this.backupDirectoryResolver,
+    this.databaseFileResolver,
   });
+
+  static const List<int> _sqliteMagicHeader = [
+    0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66, // "SQLite f"
+    0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00, // "ormat 3\0"
+  ];
 
   final AppDatabase _db;
   final int maxBackups;
   final Future<Directory> Function()? backupDirectoryResolver;
+  final Future<File> Function()? databaseFileResolver;
+
+  Future<File> _resolveActiveDatabaseFile() async {
+    if (databaseFileResolver != null) {
+      return databaseFileResolver!();
+    }
+    final appDir = await getApplicationSupportDirectory();
+    return File(p.join(appDir.path, 'scale_s400_local.sqlite'));
+  }
+
+  static Future<bool> isValidSqliteFile(String filePath) async {
+    final file = File(filePath);
+    if (!file.existsSync()) return false;
+    final length = await file.length();
+    if (length < _sqliteMagicHeader.length) return false;
+    final raf = await file.open();
+    try {
+      final header = await raf.read(_sqliteMagicHeader.length);
+      if (header.length != _sqliteMagicHeader.length) return false;
+      for (var i = 0; i < _sqliteMagicHeader.length; i++) {
+        if (header[i] != _sqliteMagicHeader[i]) return false;
+      }
+      return true;
+    } finally {
+      await raf.close();
+    }
+  }
 
   Future<Directory> _resolveDir() async {
     if (backupDirectoryResolver != null) {
@@ -90,6 +123,53 @@ class DatabaseBackupService {
     }
     infos.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return infos;
+  }
+
+  /// Restaura una copia de seguridad SQLite tras validar su cabecera,
+  /// crear un backup de seguridad `pre_restore`, cerrar la BD activa y
+  /// limpiar archivos `-wal` / `-shm` obsoletos.
+  Future<BackupInfo> restoreBackup(
+    String backupPath, {
+    bool createSafetyBackup = true,
+  }) async {
+    final source = File(backupPath);
+    if (!source.existsSync()) {
+      throw FileSystemException('Backup no encontrado.', backupPath);
+    }
+    if (!await isValidSqliteFile(backupPath)) {
+      throw const FormatException(
+        'El archivo seleccionado no es una base de datos SQLite válida.',
+      );
+    }
+
+    if (createSafetyBackup) {
+      await createBackup(reason: 'pre_restore');
+    }
+
+    final targetFile = await _resolveActiveDatabaseFile();
+    await _db.close();
+
+    for (final suffix in const ['-wal', '-shm']) {
+      final sidecar = File('${targetFile.path}$suffix');
+      if (sidecar.existsSync()) {
+        try {
+          await sidecar.delete();
+        } catch (_) {}
+      }
+    }
+
+    if (!targetFile.parent.existsSync()) {
+      targetFile.parent.createSync(recursive: true);
+    }
+    await source.copy(targetFile.path);
+
+    final stat = await targetFile.stat();
+    return BackupInfo(
+      path: targetFile.path,
+      fileName: p.basename(source.path),
+      createdAt: stat.modified,
+      sizeBytes: stat.size,
+    );
   }
 
   Future<void> _rotateBackups(Directory dir) async {

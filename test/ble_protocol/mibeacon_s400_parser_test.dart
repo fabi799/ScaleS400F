@@ -62,6 +62,28 @@ void main() {
         bleKey: wrongKey,
       );
       expect(bad, isNull);
+
+      // M-01: mass=0 con HR presente (>0) e impedancia -> sigue siendo 250 kHz
+      final adv2WithHr = MiBeaconS400Parser.encryptAdvertisementForTest(
+        mac: mac,
+        bleKey: bleKey,
+        profileId: 1,
+        weightKg: 0.0,
+        heartRateBpm: 72,
+        impedanceOhm: 441.2,
+        frameCounter: 12,
+      );
+      final r2Hr = MiBeaconS400Parser.decodeAdvertisement(
+        serviceData: adv2WithHr,
+        mac: mac,
+        bleKey: bleKey,
+      );
+      expect(r2Hr, isNotNull);
+      expect(r2Hr!.weightKg, isNull);
+      expect(r2Hr.heartRateBpm, 72);
+      expect(r2Hr.impedance50khzOhm, isNull);
+      expect(r2Hr.impedance250khzOhm, closeTo(441.2, 0.05));
+      expect(r2Hr.isStabilized, isTrue);
     },
   );
 

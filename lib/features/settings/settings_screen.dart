@@ -245,6 +245,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             icon: const Icon(Icons.backup_outlined),
                             label: const Text('Crear backup SQLite'),
                           ),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _restoreBackupDialog,
+                            icon: const Icon(Icons.restore_outlined),
+                            label: const Text('Restaurar backup SQLite'),
+                          ),
                         ],
                       ),
                     ],
@@ -522,6 +527,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _saveProfile(UserProfile current) async {
     setState(() => _busy = true);
     try {
+      final weightText = _targetWeightCtrl.text.trim();
+      final fatText = _targetFatCtrl.text.trim();
       final updated = current.copyWith(
         name: _nameCtrl.text.trim().isEmpty
             ? current.name
@@ -529,12 +536,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         sex: _sex,
         birthDate: _birthDate,
         heightCm: int.tryParse(_heightCtrl.text) ?? current.heightCm,
-        targetWeightKg: double.tryParse(
-          _targetWeightCtrl.text.replaceAll(',', '.'),
-        ),
-        targetFatPercent: double.tryParse(
-          _targetFatCtrl.text.replaceAll(',', '.'),
-        ),
+        targetWeightKg: weightText.isEmpty
+            ? null
+            : double.tryParse(weightText.replaceAll(',', '.')),
+        clearTargetWeight: weightText.isEmpty,
+        targetFatPercent: fatText.isEmpty
+            ? null
+            : double.tryParse(fatText.replaceAll(',', '.')),
+        clearTargetFat: fatText.isEmpty,
         updatedAtUtc: DateTime.now().toUtc(),
       );
       await ref.read(measurementRepositoryProvider).upsertProfile(updated);
@@ -630,6 +639,90 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('No se pudo crear el backup: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restoreBackupDialog() async {
+    setState(() => _busy = true);
+    try {
+      final backups = await ref.read(backupServiceProvider).listBackups();
+      if (!mounted) return;
+      if (backups.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No hay copias de seguridad SQLite disponibles.'),
+          ),
+        );
+        return;
+      }
+
+      final selectedPath = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Restaurar backup SQLite'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Antes de restaurar se creará automáticamente una copia de seguridad (pre_restore) de tu base actual.',
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: backups.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, idx) {
+                      final b = backups[idx];
+                      final kb = (b.sizeBytes / 1024).toStringAsFixed(1);
+                      final dateStr = DateFormat('dd/MM/yyyy HH:mm')
+                          .format(b.createdAt.toLocal());
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.storage_outlined),
+                        title: Text(b.fileName),
+                        subtitle: Text('$dateStr · $kb KB'),
+                        onTap: () => Navigator.of(ctx).pop(b.path),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      );
+
+      if (selectedPath == null || !mounted) return;
+      final restored = await ref
+          .read(backupServiceProvider)
+          .restoreBackup(selectedPath);
+      ref.invalidate(appDatabaseProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Backup restaurado correctamente: ${restored.fileName}',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error al restaurar backup: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

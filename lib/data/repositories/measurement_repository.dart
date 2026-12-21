@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart';
 
 import '../../core/logging/diagnostic_logger.dart';
@@ -5,6 +7,7 @@ import '../../core/logging/log_sanitizer.dart';
 import '../../domain/ble_protocol/measurement_deduplicator.dart';
 import '../../domain/models/measurement.dart';
 import '../../domain/models/user_profile.dart';
+import '../../domain/sync/deterministic_merge_engine.dart';
 import '../../domain/sync/sync_models.dart';
 import '../db/app_database.dart';
 
@@ -331,10 +334,45 @@ class MeasurementRepository {
     );
   }
 
+  Future<void> updatePeerEndpoint(
+    String peerDeviceId, {
+    required String host,
+    required int port,
+  }) async {
+    await (_db.update(_db.syncPeers)
+          ..where((t) => t.peerDeviceId.equals(peerDeviceId)))
+        .write(SyncPeersCompanion(lastKnownIp: Value(host), port: Value(port)));
+  }
+
   Future<void> deleteSyncPeer(String peerDeviceId) async {
     await (_db.delete(
       _db.syncPeers,
     )..where((t) => t.peerDeviceId.equals(peerDeviceId))).go();
+  }
+
+  // ---- Preferencias locales persistidas (`app_settings`) ------------------
+
+  Future<String?> getSetting(String key) async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    return row?.value;
+  }
+
+  Future<void> setSetting(String key, String value) async {
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion(
+            key: Value(key),
+            value: Value(value),
+            updatedAtUtc: Value(DateTime.now().toUtc()),
+          ),
+        );
+  }
+
+  Future<void> deleteSetting(String key) async {
+    await (_db.delete(_db.appSettings)..where((t) => t.key.equals(key))).go();
   }
 
   Future<int> enqueueOutbox({
@@ -432,64 +470,175 @@ class MeasurementRepository {
     required List<Measurement> measurements,
   }) async {
     await _db.transaction(() async {
-      for (final p in profiles) {
-        await upsertProfile(p);
+      await _applySyncUpsertsInCurrentTransaction(
+        profiles: profiles,
+        measurements: measurements,
+      );
+    });
+  }
+
+  /// Ejecuta lectura + merge determinista + escritura + actualización de peer
+  /// + lectura de respuesta dentro de UNA ÚNICA transacción SQLite atómica.
+  Future<
+    ({
+      MergeOutcome outcome,
+      List<UserProfile> responseProfiles,
+      List<Measurement> responseMeasurements,
+      DateTime serverNowUtc,
+      DateTime serverCursorUtc,
+    })
+  >
+  executeAtomicServerSync({
+    required SyncBundle remoteBundle,
+    required DeterministicMergeEngine mergeEngine,
+    required String? remoteIp,
+    required int serverPort,
+  }) async {
+    return _db.transaction(() async {
+      final localProfiles = await getAllProfilesForSync();
+      final localMeasurements = await getAllMeasurementsForSync();
+
+      final outcome = mergeEngine.merge(
+        localProfiles: localProfiles,
+        localMeasurements: localMeasurements,
+        remoteBundle: remoteBundle,
+      );
+
+      if (outcome.profilesToUpsert.isNotEmpty ||
+          outcome.measurementsToUpsert.isNotEmpty) {
+        await _applySyncUpsertsInCurrentTransaction(
+          profiles: outcome.profilesToUpsert,
+          measurements: outcome.measurementsToUpsert,
+        );
       }
-      if (measurements.isNotEmpty) {
-        await _db.batch((batch) {
-          batch.insertAllOnConflictUpdate(
-            _db.measurements,
-            measurements.map(_toCompanion).toList(),
-          );
-          final tags = <MeasurementTagsCompanion>[];
-          for (final m in measurements) {
-            for (final t in m.tags.toSet()) {
-              tags.add(
+
+      final serverNowUtc = DateTime.now().toUtc();
+      final serverCursorUtc = serverNowUtc.subtract(const Duration(minutes: 5));
+      final existingPeer =
+          await (_db.select(_db.syncPeers)
+                ..where((t) => t.peerDeviceId.equals(remoteBundle.deviceId)))
+              .getSingleOrNull();
+      final shortId = remoteBundle.deviceId.substring(
+        0,
+        math.min(6, remoteBundle.deviceId.length),
+      );
+
+      await upsertSyncPeer(
+        SyncPeerRecord(
+          peerDeviceId: remoteBundle.deviceId,
+          displayName: existingPeer?.displayName ?? 'Android ($shortId)',
+          lastKnownIp: remoteIp ?? existingPeer?.lastKnownIp,
+          port: serverPort,
+          lastSyncCursorUtc: serverCursorUtc,
+          pairedAtUtc: existingPeer?.pairedAtUtc.toUtc() ?? serverNowUtc,
+        ),
+      );
+
+      final responseProfiles = await getAllProfilesForSync();
+      final responseMeasurements = await getAllMeasurementsForSync(
+        sinceUtc: remoteBundle.cursorSinceUtc,
+      );
+
+      return (
+        outcome: outcome,
+        responseProfiles: responseProfiles,
+        responseMeasurements: responseMeasurements,
+        serverNowUtc: serverNowUtc,
+        serverCursorUtc: serverCursorUtc,
+      );
+    });
+  }
+
+  /// Ejecuta lectura + merge determinista + escritura del lado cliente en
+  /// una única transacción SQLite atómica.
+  Future<MergeOutcome> executeAtomicClientSync({
+    required SyncBundle remoteBundle,
+    required DeterministicMergeEngine mergeEngine,
+  }) async {
+    return _db.transaction(() async {
+      final allLocalProfiles = await getAllProfilesForSync();
+      final allLocalMeasurements = await getAllMeasurementsForSync();
+      final outcome = mergeEngine.merge(
+        localProfiles: allLocalProfiles,
+        localMeasurements: allLocalMeasurements,
+        remoteBundle: remoteBundle,
+      );
+      if (outcome.profilesToUpsert.isNotEmpty ||
+          outcome.measurementsToUpsert.isNotEmpty) {
+        await _applySyncUpsertsInCurrentTransaction(
+          profiles: outcome.profilesToUpsert,
+          measurements: outcome.measurementsToUpsert,
+        );
+      }
+      return outcome;
+    });
+  }
+
+  Future<void> _applySyncUpsertsInCurrentTransaction({
+    required List<UserProfile> profiles,
+    required List<Measurement> measurements,
+  }) async {
+    for (final p in profiles) {
+      await upsertProfile(p);
+    }
+    if (measurements.isNotEmpty) {
+      for (final m in measurements) {
+        await _db
+            .into(_db.measurements)
+            .insertOnConflictUpdate(_toCompanion(m));
+        // Reemplazar tags completamente para propagar borrados sin resurrección
+        await (_db.delete(
+          _db.measurementTags,
+        )..where((t) => t.measurementUuid.equals(m.uuid))).go();
+        for (final t in m.tags.toSet()) {
+          await _db
+              .into(_db.measurementTags)
+              .insert(
                 MeasurementTagsCompanion(
                   measurementUuid: Value(m.uuid),
                   tag: Value(t),
                   updatedAtUtc: Value(m.updatedAtUtc.toUtc()),
                 ),
               );
-            }
-          }
-          if (tags.isNotEmpty) {
-            batch.insertAllOnConflictUpdate(_db.measurementTags, tags);
-          }
-        });
-      }
-
-      // Reconciliar perfiles primarios duplicados (ej. instalaciones previas
-      // donde Windows y Android generaron UUIDs distintos por defecto).
-      final activePrimaries = await (_db.select(
-        _db.userProfiles,
-      )..where((t) => t.deletedAtUtc.isNull() & t.isGuest.equals(false))).get();
-      if (activePrimaries.length > 1) {
-        activePrimaries.sort((a, b) {
-          final aIsDefault = a.name.trim() == 'Usuario Principal';
-          final bIsDefault = b.name.trim() == 'Usuario Principal';
-          if (aIsDefault != bIsDefault) {
-            return aIsDefault ? 1 : -1;
-          }
-          return b.updatedAtUtc.compareTo(a.updatedAtUtc);
-        });
-        final winner = activePrimaries.first;
-        final now = DateTime.now().toUtc();
-        for (final loser in activePrimaries.skip(1)) {
-          await (_db.update(_db.measurements)
-                ..where((t) => t.userId.equals(loser.uuid)))
-              .write(MeasurementsCompanion(userId: Value(winner.uuid)));
-          await (_db.update(
-            _db.userProfiles,
-          )..where((t) => t.uuid.equals(loser.uuid))).write(
-            UserProfilesCompanion(
-              deletedAtUtc: Value(now),
-              updatedAtUtc: Value(now),
-            ),
-          );
         }
       }
-    });
+    }
+
+    // Reconciliar perfiles primarios duplicados (ej. instalaciones previas
+    // donde Windows y Android generaron UUIDs distintos por defecto).
+    final activePrimaries = await (_db.select(
+      _db.userProfiles,
+    )..where((t) => t.deletedAtUtc.isNull() & t.isGuest.equals(false))).get();
+    if (activePrimaries.length > 1) {
+      activePrimaries.sort((a, b) {
+        final aIsDefault = a.name.trim() == 'Usuario Principal';
+        final bIsDefault = b.name.trim() == 'Usuario Principal';
+        if (aIsDefault != bIsDefault) {
+          return aIsDefault ? 1 : -1;
+        }
+        return b.updatedAtUtc.compareTo(a.updatedAtUtc);
+      });
+      final winner = activePrimaries.first;
+      final now = DateTime.now().toUtc();
+      for (final loser in activePrimaries.skip(1)) {
+        await (_db.update(
+          _db.measurements,
+        )..where((t) => t.userId.equals(loser.uuid))).write(
+          MeasurementsCompanion(
+            userId: Value(winner.uuid),
+            updatedAtUtc: Value(now),
+          ),
+        );
+        await (_db.update(
+          _db.userProfiles,
+        )..where((t) => t.uuid.equals(loser.uuid))).write(
+          UserProfilesCompanion(
+            deletedAtUtc: Value(now),
+            updatedAtUtc: Value(now),
+          ),
+        );
+      }
+    }
   }
 
   MeasurementsCompanion _toCompanion(Measurement m) {

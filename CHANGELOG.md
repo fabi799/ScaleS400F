@@ -4,6 +4,23 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-21
+
+### Fixed (Remediación de Auditoría Técnica)
+- **BLE Android real (`C-01`, `C-02`, `A-03`, `M-01`):**
+  - `_runAfterWeighInSession()` ahora guarda el primer `frameCounter` solo como línea base (`AfterWeighInTriggerTracker`), evitando conexiones GATT prematuras ante paquetes idle, separa el pesaje actual por ventana `±120 s` y persiste los registros offline adicionales vía `upsertWithDeduplication()`.
+  - `AndroidBleS400Transport.finalizeWeighIn()` recalcula la composición corporal con el perfil del invitado (`isGuest` / `userId` distinto) en lugar de devolver la evaluación del propietario.
+  - Verificación real de API level Android (`MainActivity.kt` `MethodChannel` → `Build.VERSION.SDK_INT`) para exigir `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` en Android 12+ sin fallback a ubicación; preservación de `ScaleConnectionState.error` en `finally`; cancelación inmediata de `Completer`/`_AsyncQueue` en `stop()`/`dispose()` y escucha de desconexión GATT (`device.connectionState`).
+  - `MiBeaconS400Parser` clasifica `impRaw` como 250 kHz cuando `mass == 0 && impRaw > 0` incluso si la trama incluye frecuencia cardíaca.
+- **LAN Sync Wi-Fi e integridad SQLite (`A-01`, `A-02`, `A-06`, `A-07`, `M-03`):**
+  - `POST /sync` ejecuta lectura, merge determinista, escritura y actualización de peer dentro de una única transacción SQLite atómica (`executeAtomicServerSync` / `executeAtomicClientSync`), reemplaza `measurement_tags` por `measurementUuid` (sin resurrección de tags borrados), actualiza `updatedAtUtc` al reconciliar perfiles primarios, devuelve `serverCursorUtc` con margen de `-5 min`, protege `deviceId` cortos y preserva `pairedAtUtc`.
+  - Límite de 10 MB en `POST /sync` (`HTTP 413`), validación de `nonce.length == 12` y Base64 devolviendo `HTTP 400/401` (nunca 500), `android:allowBackup="false"` en `AndroidManifest.xml`, y redacción de URIs `scales400sync://pair?data=...` y claves Base64 en `LogSanitizer`.
+  - Edición manual de IP/puerto de peers emparejados en `LanSyncScreen`, restauración validada de backups SQLite (`DatabaseBackupService.restoreBackup` + UI en `SettingsScreen`), y aborto seguro de `ImportOrchestrator.commitImport()` si el backup previo falla.
+- **Aislamiento Windows, Analítica, Persistencia, UI y CI/CD (`C-03`, `A-04`, `A-10`, `A-11`, `M-02`, `M-04`, `M-06`, `M-07`):**
+  - Tabla `app_settings` (`schemaVersion = 2` con migración `onUpgrade`) para persistir `simulatorEnabled` (por defecto `false` en Windows → `DesktopNoBleTransport`), `healthAutoSyncEnabled` y `dashboardCustomization`; `widget_test.dart` aislado de `FlutterBluePlus`.
+  - Corrección de `deltaVsYesterday` (día calendario anterior real) y `_computeStreakDays()` (devuelve `0` si la racha está rota) en `AnalyticsEngine`; filtrado de outliers en `MetricDetailSheet`; scroll en `QuickWeighInScreen`; `bodyScore` óptimo hasta `100`; soporte para limpiar `targetWeightKg`/`targetFatPercent` en Ajustes.
+  - Añadido `THIRD_PARTY_NOTICES.md` con atribuciones Apache-2.0 (`ha-xiaomi-s400`, `xiaomi-s400-live`, `xiaomi-ble`) y `concurrency` + sufijo `-debug-signed` en `.github/workflows/release.yml`.
+
 ## [1.0.2] - 2026-12-21
 
 ### Fixed

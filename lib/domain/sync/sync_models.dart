@@ -10,6 +10,7 @@ class SyncBundle {
     required this.deviceId,
     required this.generatedAtUtc,
     this.cursorSinceUtc,
+    this.serverCursorUtc,
     required this.profiles,
     required this.measurements,
   });
@@ -18,6 +19,7 @@ class SyncBundle {
   final String deviceId;
   final DateTime generatedAtUtc;
   final DateTime? cursorSinceUtc;
+  final DateTime? serverCursorUtc;
   final List<UserProfile> profiles;
   final List<Measurement> measurements;
 
@@ -26,6 +28,7 @@ class SyncBundle {
     'device_id': deviceId,
     'generated_at_utc': generatedAtUtc.toUtc().toIso8601String(),
     'cursor_since_utc': cursorSinceUtc?.toUtc().toIso8601String(),
+    'server_cursor_utc': serverCursorUtc?.toUtc().toIso8601String(),
     'profiles': profiles.map(_profileToJson).toList(),
     'measurements': measurements.map(_measurementToJson).toList(),
   };
@@ -48,6 +51,9 @@ class SyncBundle {
           .toUtc(),
       cursorSinceUtc: json['cursor_since_utc'] != null
           ? DateTime.parse(json['cursor_since_utc'] as String).toUtc()
+          : null,
+      serverCursorUtc: json['server_cursor_utc'] != null
+          ? DateTime.parse(json['server_cursor_utc'] as String).toUtc()
           : null,
       profiles: profilesList,
       measurements: measurementsList,

@@ -290,26 +290,22 @@ class LanSyncClient implements SyncProvider {
     );
     final remoteBundle = SyncBundle.fromJson(decryptedResp);
 
-    final allLocalProfiles = await repository.getAllProfilesForSync();
-    final allLocalMeasurements = await repository.getAllMeasurementsForSync();
-    final outcome = _mergeEngine.merge(
-      localProfiles: allLocalProfiles,
-      localMeasurements: allLocalMeasurements,
+    final outcome = await repository.executeAtomicClientSync(
       remoteBundle: remoteBundle,
+      mergeEngine: _mergeEngine,
     );
 
-    if (outcome.profilesToUpsert.isNotEmpty ||
-        outcome.measurementsToUpsert.isNotEmpty) {
-      await repository.applySyncMergeTransaction(
-        profiles: outcome.profilesToUpsert,
-        measurements: outcome.measurementsToUpsert,
-      );
-    }
-
-    final completedAt = DateTime.now().toUtc();
+    // Usar el cursor devuelto por el servidor (con margen -5 min) en vez del
+    // reloj local del cliente para tolerar desfases horarios sin perder cambios.
+    final serverCursor =
+        remoteBundle.serverCursorUtc ??
+        remoteBundle.generatedAtUtc.toUtc().subtract(
+          const Duration(minutes: 5),
+        );
+    final completedAt = remoteBundle.generatedAtUtc.toUtc();
     await repository.updatePeerCursor(
       peer.peerDeviceId,
-      completedAt,
+      serverCursor,
       lastKnownIp: host,
       port: port,
     );

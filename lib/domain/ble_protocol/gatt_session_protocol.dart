@@ -191,8 +191,10 @@ abstract class S400GattLink {
 class _AsyncQueue<T> {
   final Queue<T> _items = Queue<T>();
   final Queue<Completer<T>> _waiters = Queue<Completer<T>>();
+  bool _closed = false;
 
   void add(T item) {
+    if (_closed) return;
     if (_waiters.isNotEmpty) {
       _waiters.removeFirst().complete(item);
     } else {
@@ -204,6 +206,11 @@ class _AsyncQueue<T> {
     if (_items.isNotEmpty) {
       return Future.value(_items.removeFirst());
     }
+    if (_closed) {
+      return Future.error(
+        S400AuthException('Sesión GATT cerrada o desconectada'),
+      );
+    }
     final completer = Completer<T>();
     _waiters.add(completer);
     return completer.future.timeout(
@@ -213,6 +220,17 @@ class _AsyncQueue<T> {
         throw TimeoutException('Timed out waiting for GATT notification');
       },
     );
+  }
+
+  void closeWithError(Object error) {
+    _closed = true;
+    while (_waiters.isNotEmpty) {
+      final w = _waiters.removeFirst();
+      if (!w.isCompleted) {
+        w.completeError(error);
+      }
+    }
+    _items.clear();
   }
 
   void clear() => _items.clear();
@@ -462,6 +480,9 @@ class S400GattSession {
         raw = await cmtpQ.take(remaining);
       } on TimeoutException {
         return null;
+      } on S400AuthException {
+        if (_closed) return null;
+        rethrow;
       }
 
       final res = _assembler.feed(raw);
@@ -516,8 +537,16 @@ class S400GattSession {
     return Uint8List.fromList(buf);
   }
 
-  Future<void> dispose() async {
+  void markDisconnected([String reason = 'Conexión BLE GATT perdida']) {
     _closed = true;
+    final err = S400AuthException(reason);
+    for (final q in _queues.values) {
+      q.closeWithError(err);
+    }
+  }
+
+  Future<void> dispose() async {
+    markDisconnected('Sesión GATT cancelada');
     for (final s in _subs) {
       await s.cancel();
     }

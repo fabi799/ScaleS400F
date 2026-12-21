@@ -54,13 +54,18 @@ class ImportOrchestrator {
   }
 
   /// Ejecuta la importación confirmada tras crear un backup automático previo.
+  /// Si el backup previo falla, aborta la importación para proteger la BD.
   Future<int> commitImport(ImportPreview preview) async {
     if (preview.newItems.isEmpty) return 0;
 
     try {
       await backupService.createBackup(reason: 'pre_import');
     } catch (e) {
-      logger.warning('Import', 'Backup previo omitido en entorno actual: $e');
+      logger.error(
+        'Import',
+        'Importación abortada: no se pudo crear el backup previo de SQLite: $e',
+      );
+      rethrow;
     }
 
     await repository.insertBatch(preview.newItems);

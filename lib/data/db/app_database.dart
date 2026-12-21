@@ -122,6 +122,15 @@ class DiagnosticLogs extends Table {
   TextColumn get messageSanitized => text()();
 }
 
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+  DateTimeColumn get updatedAtUtc => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
 @DriftDatabase(
   tables: [
     UserProfiles,
@@ -130,6 +139,7 @@ class DiagnosticLogs extends Table {
     SyncPeers,
     SyncOutbox,
     DiagnosticLogs,
+    AppSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -138,12 +148,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(appSettings);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,10 +116,36 @@ final externalHealthGatewayProvider = Provider<ExternalHealthGateway>((ref) {
 });
 
 class HealthAutoSyncNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
+  static const _settingKey = 'health_auto_sync_enabled';
+  bool _userChanged = false;
 
-  void setEnabled(bool enabled) => state = enabled;
+  @override
+  bool build() {
+    _hydrate();
+    return false;
+  }
+
+  Future<void> _hydrate() async {
+    try {
+      final raw = await ref
+          .read(measurementRepositoryProvider)
+          .getSetting(_settingKey);
+      if (!_userChanged && raw != null) {
+        state = raw == 'true';
+      }
+    } catch (_) {}
+  }
+
+  void setEnabled(bool enabled) {
+    _userChanged = true;
+    state = enabled;
+    unawaited(
+      ref
+          .read(measurementRepositoryProvider)
+          .setSetting(_settingKey, enabled ? 'true' : 'false')
+          .catchError((_) {}),
+    );
+  }
 }
 
 final healthAutoSyncEnabledProvider =
@@ -156,25 +185,76 @@ class DashboardCustomizationState {
 
 class DashboardCustomizationNotifier
     extends Notifier<DashboardCustomizationState> {
+  static const _settingKey = 'dashboard_customization';
+  bool _userChanged = false;
+
   @override
-  DashboardCustomizationState build() => const DashboardCustomizationState();
+  DashboardCustomizationState build() {
+    _hydrate();
+    return const DashboardCustomizationState();
+  }
+
+  Future<void> _hydrate() async {
+    try {
+      final raw = await ref
+          .read(measurementRepositoryProvider)
+          .getSetting(_settingKey);
+      if (_userChanged || raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return;
+      final showGoals = decoded['show_hero_goals'] as bool? ?? true;
+      final hiddenNames =
+          (decoded['hidden_metrics'] as List<dynamic>? ?? const [])
+              .whereType<String>()
+              .toSet();
+      final hiddenIds = MetricId.values
+          .where((id) => hiddenNames.contains(id.name))
+          .toSet();
+      state = DashboardCustomizationState(
+        hiddenMetricIds: hiddenIds,
+        showHeroGoals: showGoals,
+      );
+    } catch (_) {}
+  }
+
+  void _persist(DashboardCustomizationState next) {
+    final payload = jsonEncode({
+      'show_hero_goals': next.showHeroGoals,
+      'hidden_metrics': next.hiddenMetricIds.map((e) => e.name).toList(),
+    });
+    unawaited(
+      ref
+          .read(measurementRepositoryProvider)
+          .setSetting(_settingKey, payload)
+          .catchError((_) {}),
+    );
+  }
 
   void toggleMetric(MetricId id) {
+    _userChanged = true;
     final next = Set<MetricId>.from(state.hiddenMetricIds);
     if (next.contains(id)) {
       next.remove(id);
     } else {
       next.add(id);
     }
-    state = state.copyWith(hiddenMetricIds: next);
+    final updated = state.copyWith(hiddenMetricIds: next);
+    state = updated;
+    _persist(updated);
   }
 
   void setShowHeroGoals(bool show) {
-    state = state.copyWith(showHeroGoals: show);
+    _userChanged = true;
+    final updated = state.copyWith(showHeroGoals: show);
+    state = updated;
+    _persist(updated);
   }
 
   void resetAll() {
-    state = const DashboardCustomizationState();
+    _userChanged = true;
+    const updated = DashboardCustomizationState();
+    state = updated;
+    _persist(updated);
   }
 }
 
@@ -234,10 +314,37 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
 );
 
 class SimulatorEnabledNotifier extends Notifier<bool> {
-  @override
-  bool build() => !PlatformRegistry.isAndroid;
+  static const _settingKey = 'simulator_enabled';
+  bool _userChanged = false;
 
-  void setEnabled(bool enabled) => state = enabled;
+  @override
+  bool build() {
+    _hydrate();
+    // Por defecto false en Android (BLE real) y en Windows (DesktopNoBleTransport)
+    return false;
+  }
+
+  Future<void> _hydrate() async {
+    try {
+      final raw = await ref
+          .read(measurementRepositoryProvider)
+          .getSetting(_settingKey);
+      if (!_userChanged && raw != null) {
+        state = raw == 'true';
+      }
+    } catch (_) {}
+  }
+
+  void setEnabled(bool enabled) {
+    _userChanged = true;
+    state = enabled;
+    unawaited(
+      ref
+          .read(measurementRepositoryProvider)
+          .setSetting(_settingKey, enabled ? 'true' : 'false')
+          .catchError((_) {}),
+    );
+  }
 }
 
 final simulatorEnabledProvider =

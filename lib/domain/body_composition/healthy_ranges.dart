@@ -146,7 +146,7 @@ class HealthyRangeEvaluator {
         value: value,
         minScale: 40,
         lowMax: 70,
-        optimalMax: 95,
+        optimalMax: 100,
         maxScale: 100,
         guidance: 'Puntuación global S400: ≥ 80 representa una composición corporal muy equilibrada.',
       ),

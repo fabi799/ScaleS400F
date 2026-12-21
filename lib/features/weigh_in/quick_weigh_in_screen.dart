@@ -168,13 +168,20 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
         return;
       }
 
-      final action = await ref
-          .read(measurementRepositoryProvider)
-          .upsertWithDeduplication(m);
+      final repo = ref.read(measurementRepositoryProvider);
+      final action = await repo.upsertWithDeduplication(m);
+      var extraSaved = 0;
+      if (transport is AndroidBleS400Transport) {
+        for (final extra in transport.takePendingExtraOfflineRecords()) {
+          final extraAction = await repo.upsertWithDeduplication(extra);
+          if (extraAction != DedupAction.skipDuplicate) {
+            extraSaved++;
+          }
+        }
+      }
       // Outbox + escritura asíncrona en Android Health Connect si está activo
       if (action != DedupAction.skipDuplicate &&
           ref.read(healthAutoSyncEnabledProvider)) {
-        final repo = ref.read(measurementRepositoryProvider);
         final outboxId = await repo.enqueueOutbox(
           target: 'health_connect',
           entityType: 'measurement',
@@ -195,13 +202,16 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
         }());
       }
       if (!mounted) return;
+      final extraSuffix = extraSaved > 0
+          ? ' (+$extraSaved offline sincronizados)'
+          : '';
       final msg = switch (action) {
         DedupAction.insertNew =>
-          'Pesaje guardado (${m.weightKg.toStringAsFixed(1)} kg)',
+          'Pesaje guardado (${m.weightKg.toStringAsFixed(1)} kg)$extraSuffix',
         DedupAction.upgradeExisting =>
-          'Pesaje actualizado con evaluación más completa',
+          'Pesaje actualizado con evaluación más completa$extraSuffix',
         DedupAction.skipDuplicate =>
-          'Medición duplicada omitida automáticamente',
+          'Medición duplicada omitida automáticamente$extraSuffix',
       };
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       Navigator.of(context).pop(true);
@@ -281,206 +291,224 @@ class _QuickWeighInScreenState extends ConsumerState<QuickWeighInScreen> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Chip(
-                      avatar: Icon(
-                        isRealAndroidBle
-                            ? Icons.bluetooth_connected
-                            : Icons.science_outlined,
-                        size: 16,
-                      ),
-                      label: Text(
-                        '${transport.transportName}$modeSuffix · ${_connState.label}',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  Center(
-                    child: Text(
-                      r == null || r.weightKg <= 0
-                          ? '--.-'
-                          : r.weightKg.toStringAsFixed(1),
-                      style: AppTextStyles.numeric(
-                        theme.textTheme.displayLarge,
-                        fontSize: 78,
-                        fontWeight: FontWeight.w800,
-                        color: stable
-                            ? AppColors.optimal
-                            : theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                  Center(
-                    child: Text(
-                      'kg',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.7,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: _backfilling ? null : (r?.progress ?? 0.08),
-                      minHeight: 10,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _error ?? r?.statusMessage ?? 'Preparando báscula S400...',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: _error != null
-                          ? theme.colorScheme.error
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 10,
-                      runSpacing: 10,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton.tonalIcon(
-                          onPressed: _startCapture,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Reintentar'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final changed = await Navigator.of(context)
-                                .push<bool>(
-                                  MaterialPageRoute<bool>(
-                                    builder: (_) => const BleOnboardingScreen(),
-                                  ),
-                                );
-                            if (changed == true && mounted) {
-                              _startCapture();
-                            }
-                          },
-                          icon: const Icon(Icons.tune),
-                          label: const Text('Onboarding BLE'),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  Center(
-                    child: Wrap(
-                      spacing: 8,
-                      children: ['Ayunas', 'Normal', 'Post-entreno']
-                          .map(
-                            (tag) => ChoiceChip(
-                              label: Text(tag),
-                              selected: _selectedTag == tag,
-                              onSelected: (_) =>
-                                  setState(() => _selectedTag = tag),
+                        Center(
+                          child: Chip(
+                            avatar: Icon(
+                              isRealAndroidBle
+                                  ? Icons.bluetooth_connected
+                                  : Icons.science_outlined,
+                              size: 16,
                             ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: const Text(
-                      'Modo Invitado (no guarda en tu historial)',
-                    ),
-                    value: _guestMode,
-                    onChanged: (v) => setState(() => _guestMode = v),
-                  ),
-                  if (_guestMode) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('Hombre'),
-                          selected: _guestSex == Sex.male,
-                          onSelected: (_) =>
-                              setState(() => _guestSex = Sex.male),
+                            label: Text(
+                              '${transport.transportName}$modeSuffix · ${_connState.label}',
+                            ),
+                          ),
                         ),
-                        ChoiceChip(
-                          label: const Text('Mujer'),
-                          selected: _guestSex == Sex.female,
-                          onSelected: (_) =>
-                              setState(() => _guestSex = Sex.female),
+                        const SizedBox(height: 28),
+                        Center(
+                          child: Text(
+                            r == null || r.weightKg <= 0
+                                ? '--.-'
+                                : r.weightKg.toStringAsFixed(1),
+                            style: AppTextStyles.numeric(
+                              theme.textTheme.displayLarge,
+                              fontSize: 78,
+                              fontWeight: FontWeight.w800,
+                              color: stable
+                                  ? AppColors.optimal
+                                  : theme.colorScheme.primary,
+                            ),
+                          ),
                         ),
+                        Center(
+                          child: Text(
+                            'kg',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.7,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value: _backfilling ? null : (r?.progress ?? 0.08),
+                            minHeight: 10,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Text(
-                          'Altura: $_guestHeightCm cm · Edad: $_guestAgeYears',
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Slider(
-                            min: 140,
-                            max: 210,
-                            divisions: 70,
-                            value: _guestHeightCm.toDouble(),
-                            label: '$_guestHeightCm cm',
-                            onChanged: (v) =>
-                                setState(() => _guestHeightCm = v.round()),
+                          _error ??
+                              r?.statusMessage ??
+                              'Preparando báscula S400...',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: _error != null
+                                ? theme.colorScheme.error
+                                : theme.colorScheme.onSurface.withValues(
+                                    alpha: 0.8,
+                                  ),
                           ),
                         ),
-                        Expanded(
-                          child: Slider(
-                            min: 14,
-                            max: 85,
-                            divisions: 71,
-                            value: _guestAgeYears.toDouble(),
-                            label: '$_guestAgeYears años',
-                            onChanged: (v) =>
-                                setState(() => _guestAgeYears = v.round()),
+                        if (_error != null) ...[
+                          const SizedBox(height: 16),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: _startCapture,
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Reintentar'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final changed = await Navigator.of(context)
+                                      .push<bool>(
+                                        MaterialPageRoute<bool>(
+                                          builder: (_) =>
+                                              const BleOnboardingScreen(),
+                                        ),
+                                      );
+                                  if (changed == true && mounted) {
+                                    _startCapture();
+                                  }
+                                },
+                                icon: const Icon(Icons.tune),
+                                label: const Text('Onboarding BLE'),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+                        Center(
+                          child: Wrap(
+                            spacing: 8,
+                            children: ['Ayunas', 'Normal', 'Post-entreno']
+                                .map(
+                                  (tag) => ChoiceChip(
+                                    label: Text(tag),
+                                    selected: _selectedTag == tag,
+                                    onSelected: (_) =>
+                                        setState(() => _selectedTag = tag),
+                                  ),
+                                )
+                                .toList(),
                           ),
                         ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text(
+                            'Modo Invitado (no guarda en tu historial)',
+                          ),
+                          value: _guestMode,
+                          onChanged: (v) => setState(() => _guestMode = v),
+                        ),
+                        if (_guestMode) ...[
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              ChoiceChip(
+                                label: const Text('Hombre'),
+                                selected: _guestSex == Sex.male,
+                                onSelected: (_) =>
+                                    setState(() => _guestSex = Sex.male),
+                              ),
+                              ChoiceChip(
+                                label: const Text('Mujer'),
+                                selected: _guestSex == Sex.female,
+                                onSelected: (_) =>
+                                    setState(() => _guestSex = Sex.female),
+                              ),
+                              Text(
+                                'Altura: $_guestHeightCm cm · Edad: $_guestAgeYears',
+                              ),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Slider(
+                                  min: 140,
+                                  max: 210,
+                                  divisions: 70,
+                                  value: _guestHeightCm.toDouble(),
+                                  label: '$_guestHeightCm cm',
+                                  onChanged: (v) => setState(
+                                    () => _guestHeightCm = v.round(),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Slider(
+                                  min: 14,
+                                  max: 85,
+                                  divisions: 71,
+                                  value: _guestAgeYears.toDouble(),
+                                  label: '$_guestAgeYears años',
+                                  onChanged: (v) => setState(
+                                    () => _guestAgeYears = v.round(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: stable && !_saving
+                              ? _saveCurrentReading
+                              : null,
+                          icon: Icon(
+                            _guestMode
+                                ? Icons.visibility_outlined
+                                : Icons.check_circle_outline,
+                          ),
+                          label: Text(
+                            _saving
+                                ? 'Procesando...'
+                                : (_guestMode
+                                      ? 'Ver resultado invitado (sin guardar)'
+                                      : 'Confirmar y guardar pesaje'),
+                          ),
+                        ),
+                        if (isRealAndroidBle) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _backfilling ? null : _runManualBackfill,
+                            icon: const Icon(
+                              Icons.download_for_offline_outlined,
+                            ),
+                            label: Text(
+                              _backfilling
+                                  ? 'Leyendo memoria interna...'
+                                  : 'Leer memoria S400 ahora (Backfill)',
+                            ),
+                          ),
+                        ],
                       ],
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: stable && !_saving ? _saveCurrentReading : null,
-                    icon: Icon(
-                      _guestMode
-                          ? Icons.visibility_outlined
-                          : Icons.check_circle_outline,
-                    ),
-                    label: Text(
-                      _saving
-                          ? 'Procesando...'
-                          : (_guestMode
-                                ? 'Ver resultado invitado (sin guardar)'
-                                : 'Confirmar y guardar pesaje'),
                     ),
                   ),
-                  if (isRealAndroidBle) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _backfilling ? null : _runManualBackfill,
-                      icon: const Icon(Icons.download_for_offline_outlined),
-                      label: Text(
-                        _backfilling
-                            ? 'Leyendo memoria interna...'
-                            : 'Leer memoria S400 ahora (Backfill)',
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),

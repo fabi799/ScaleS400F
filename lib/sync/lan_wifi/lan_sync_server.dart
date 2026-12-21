@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../../core/logging/diagnostic_logger.dart';
 import '../../core/security/secure_credentials_store.dart';
@@ -18,11 +19,13 @@ class LanSyncServer {
     required this.logger,
     this.defaultPort = 41401,
     this.discoveryUdpPort = 41400,
+    this.maxBodyBytes = defaultMaxBodyBytes,
     LanSyncCrypto? crypto,
     DeterministicMergeEngine? mergeEngine,
   }) : _crypto = crypto ?? LanSyncCrypto(),
        _mergeEngine = mergeEngine ?? const DeterministicMergeEngine();
 
+  static const int defaultMaxBodyBytes = 10 * 1024 * 1024; // 10 MB
   static const String discoveryProbeToken = 'DISCOVER_SCALES400_V1';
   static const String serverSecretKeySlot = '__lan_server_psk__';
 
@@ -31,6 +34,7 @@ class LanSyncServer {
   final DiagnosticLogger logger;
   final int defaultPort;
   final int discoveryUdpPort;
+  final int maxBodyBytes;
   final LanSyncCrypto _crypto;
   final DeterministicMergeEngine _mergeEngine;
 
@@ -186,13 +190,65 @@ class LanSyncServer {
     }
   }
 
+  Future<String?> _readLimitedBody(HttpRequest request) async {
+    if (request.contentLength > maxBodyBytes) {
+      try {
+        await request.drain<void>().timeout(const Duration(milliseconds: 200));
+      } catch (_) {}
+      return null;
+    }
+    final builder = BytesBuilder(copy: false);
+    var total = 0;
+    var exceeded = false;
+    await for (final chunk in request) {
+      total += chunk.length;
+      if (total > maxBodyBytes) {
+        exceeded = true;
+        builder.clear();
+        if (total > maxBodyBytes * 4) {
+          break;
+        }
+        continue;
+      }
+      builder.add(chunk);
+    }
+    if (exceeded) return null;
+    return utf8.decode(builder.takeBytes(), allowMalformed: false);
+  }
+
   Future<void> _handleSyncPost(HttpRequest request) async {
     final secret = await getOrCreateServerSecret();
-    final bodyStr = await utf8.decoder.bind(request).join();
+    String? bodyStr;
+    try {
+      bodyStr = await _readLimitedBody(request);
+    } on FormatException {
+      await _writeJson(request.response, HttpStatus.badRequest, {
+        'error': 'invalid_utf8',
+      });
+      return;
+    }
+    if (bodyStr == null) {
+      logger.warning(
+        'Sync',
+        'Rechazado POST /sync: payload supera límite ($maxBodyBytes bytes)',
+      );
+      request.response.persistentConnection = false;
+      await _writeJson(request.response, HttpStatus.requestEntityTooLarge, {
+        'error': 'payload_too_large',
+      });
+      return;
+    }
 
     Map<String, dynamic> envelope;
     try {
-      envelope = jsonDecode(bodyStr) as Map<String, dynamic>;
+      final decoded = jsonDecode(bodyStr);
+      if (decoded is! Map<String, dynamic>) {
+        await _writeJson(request.response, HttpStatus.badRequest, {
+          'error': 'invalid_json',
+        });
+        return;
+      }
+      envelope = decoded;
     } catch (_) {
       await _writeJson(request.response, HttpStatus.badRequest, {
         'error': 'invalid_json',
@@ -208,53 +264,38 @@ class LanSyncServer {
       );
     } on LanSyncCryptoException catch (e) {
       logger.warning('Sync', 'Rechazado POST /sync: ${e.message}');
-      await _writeJson(request.response, HttpStatus.unauthorized, {
-        'error': e.message,
+      await _writeJson(
+        request.response,
+        e.isBadRequest ? HttpStatus.badRequest : HttpStatus.unauthorized,
+        {'error': e.message},
+      );
+      return;
+    }
+
+    SyncBundle remoteBundle;
+    try {
+      remoteBundle = SyncBundle.fromJson(decrypted);
+    } catch (_) {
+      await _writeJson(request.response, HttpStatus.badRequest, {
+        'error': 'invalid_sync_bundle',
       });
       return;
     }
 
-    final remoteBundle = SyncBundle.fromJson(decrypted);
-    final localProfiles = await repository.getAllProfilesForSync();
-    final localMeasurements = await repository.getAllMeasurementsForSync();
-
-    final outcome = _mergeEngine.merge(
-      localProfiles: localProfiles,
-      localMeasurements: localMeasurements,
+    final syncResult = await repository.executeAtomicServerSync(
       remoteBundle: remoteBundle,
+      mergeEngine: _mergeEngine,
+      remoteIp: request.connectionInfo?.remoteAddress.address,
+      serverPort: boundPort,
     );
 
-    if (outcome.profilesToUpsert.isNotEmpty ||
-        outcome.measurementsToUpsert.isNotEmpty) {
-      await repository.applySyncMergeTransaction(
-        profiles: outcome.profilesToUpsert,
-        measurements: outcome.measurementsToUpsert,
-      );
-    }
-
-    final now = DateTime.now().toUtc();
-    await repository.upsertSyncPeer(
-      SyncPeerRecord(
-        peerDeviceId: remoteBundle.deviceId,
-        displayName: 'Android (${remoteBundle.deviceId.substring(0, 6)})',
-        lastKnownIp: request.connectionInfo?.remoteAddress.address,
-        port: boundPort,
-        lastSyncCursorUtc: now,
-        pairedAtUtc: now,
-      ),
-    );
-
-    // Construir respuesta unificada/delta para el cliente (perfiles siempre completos)
-    final responseProfiles = await repository.getAllProfilesForSync();
-    final responseMeasurements = await repository.getAllMeasurementsForSync(
-      sinceUtc: remoteBundle.cursorSinceUtc,
-    );
     final responseBundle = SyncBundle(
       deviceId: _deviceId ?? 'pc',
-      generatedAtUtc: now,
+      generatedAtUtc: syncResult.serverNowUtc,
       cursorSinceUtc: remoteBundle.cursorSinceUtc,
-      profiles: responseProfiles,
-      measurements: responseMeasurements,
+      serverCursorUtc: syncResult.serverCursorUtc,
+      profiles: syncResult.responseProfiles,
+      measurements: syncResult.responseMeasurements,
     );
 
     final encryptedReply = _crypto.encryptEnvelope(
@@ -266,7 +307,7 @@ class LanSyncServer {
     logger.info(
       'Sync',
       'POST /sync OK: recibidos=${remoteBundle.measurements.length}, '
-          'fusionados=${outcome.mergedCount}, devueltos=${responseMeasurements.length}',
+          'fusionados=${syncResult.outcome.mergedCount}, devueltos=${syncResult.responseMeasurements.length}',
     );
     await _writeJson(request.response, HttpStatus.ok, encryptedReply);
   }

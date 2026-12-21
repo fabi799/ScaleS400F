@@ -1,6 +1,8 @@
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scale_s400_local/core/security/secure_credentials_store.dart';
+import 'package:scale_s400_local/data/db/app_database.dart';
 import 'package:scale_s400_local/domain/models/user_profile.dart';
 import 'package:scale_s400_local/domain/transport/mock_scale_transport.dart';
 import 'package:scale_s400_local/features/shared/providers.dart';
@@ -25,11 +27,19 @@ void main() {
       profile: profile,
       endUtc: DateTime.utc(2026, 12, 20),
     );
-    await mock.dispose();
+    final testDb = AppDatabase.forTesting(NativeDatabase.memory());
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appDatabaseProvider.overrideWith((ref) {
+            ref.onDispose(testDb.close);
+            return testDb;
+          }),
+          scaleTransportProvider.overrideWith((ref) {
+            ref.onDispose(mock.dispose);
+            return mock;
+          }),
           credentialsStoreProvider.overrideWithValue(
             InMemoryCredentialsStore(),
           ),

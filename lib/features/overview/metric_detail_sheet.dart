@@ -33,12 +33,18 @@ class _MetricDetailSheetState extends ConsumerState<MetricDetailSheet> {
   CalendarPeriodMode _mode = CalendarPeriodMode.month;
   late DateTime _anchor;
 
+  Measurement? get _latestNonOutlier {
+    for (final m in widget.measurements) {
+      if (!m.isDeleted && !m.isOutlier) return m;
+    }
+    return widget.measurements.isNotEmpty ? widget.measurements.first : null;
+  }
+
   @override
   void initState() {
     super.initState();
-    _anchor = widget.measurements.isNotEmpty
-        ? widget.measurements.first.measuredAtUtc.toLocal()
-        : DateTime.now();
+    final latest = _latestNonOutlier;
+    _anchor = latest != null ? latest.measuredAtUtc.toLocal() : DateTime.now();
   }
 
   void _shiftAnchor(int step) {
@@ -77,9 +83,7 @@ class _MetricDetailSheetState extends ConsumerState<MetricDetailSheet> {
   Widget build(BuildContext context) {
     final engine = ref.watch(analyticsEngineProvider);
     final rangeEval = ref.watch(healthyRangeEvaluatorProvider);
-    final latest = widget.measurements.isNotEmpty
-        ? widget.measurements.first
-        : null;
+    final latest = _latestNonOutlier;
     final latestValue = latest != null
         ? widget.definition.extractValue(latest)
         : null;
@@ -275,13 +279,14 @@ class _HealthyRangeBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final span = math.max(0.001, evaluation.maxScale - evaluation.minScale);
+    final hasHighSegment = evaluation.optimalMax < evaluation.maxScale;
     final lowFlex = (((evaluation.lowMax - evaluation.minScale) / span) * 100)
         .round()
         .clamp(1, 98);
     final optFlex = (((evaluation.optimalMax - evaluation.lowMax) / span) * 100)
         .round()
-        .clamp(1, 98);
-    final highFlex = math.max(1, 100 - lowFlex - optFlex);
+        .clamp(1, hasHighSegment ? 98 : 99);
+    final highFlex = hasHighSegment ? math.max(1, 100 - lowFlex - optFlex) : 0;
     final normPos = ((value - evaluation.minScale) / span).clamp(0.0, 1.0);
 
     final zoneColor = switch (evaluation.zone) {
@@ -360,13 +365,16 @@ class _HealthyRangeBar extends StatelessWidget {
                               color: AppColors.optimal.withValues(alpha: 0.8),
                             ),
                           ),
-                          Expanded(
-                            flex: highFlex,
-                            child: Container(
-                              height: 8,
-                              color: AppColors.warning.withValues(alpha: 0.75),
+                          if (highFlex > 0)
+                            Expanded(
+                              flex: highFlex,
+                              child: Container(
+                                height: 8,
+                                color: AppColors.warning.withValues(
+                                  alpha: 0.75,
+                                ),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),

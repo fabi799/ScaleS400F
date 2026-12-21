@@ -169,6 +169,9 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
             'Importación completada: $count mediciones añadidas tras backup automático de SQLite '
             '(sin re-subir masivamente a Health Connect).';
       });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMsg = 'Importación cancelada: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

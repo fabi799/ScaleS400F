@@ -56,7 +56,9 @@ class UserProfile {
     int? heightCm,
     int? scaleProfileSlot,
     double? targetWeightKg,
+    bool clearTargetWeight = false,
     double? targetFatPercent,
+    bool clearTargetFat = false,
     bool? isGuest,
     DateTime? updatedAtUtc,
     DateTime? deletedAtUtc,
@@ -68,8 +70,12 @@ class UserProfile {
       birthDate: birthDate ?? this.birthDate,
       heightCm: heightCm ?? this.heightCm,
       scaleProfileSlot: scaleProfileSlot ?? this.scaleProfileSlot,
-      targetWeightKg: targetWeightKg ?? this.targetWeightKg,
-      targetFatPercent: targetFatPercent ?? this.targetFatPercent,
+      targetWeightKg: clearTargetWeight
+          ? null
+          : (targetWeightKg ?? this.targetWeightKg),
+      targetFatPercent: clearTargetFat
+          ? null
+          : (targetFatPercent ?? this.targetFatPercent),
       isGuest: isGuest ?? this.isGuest,
       updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
       deletedAtUtc: deletedAtUtc ?? this.deletedAtUtc,

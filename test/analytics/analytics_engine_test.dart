@@ -90,4 +90,88 @@ void main() {
     expect(reduced.first.value, points.first.value);
     expect(reduced.last.value, points.last.value);
   });
+
+  test('A-10: deltaVsYesterday ignores same-day weigh-ins and returns null when yesterday is missing', () {
+    final yesterday = DateTime(2026, 12, 19, 8, 0).toUtc();
+    final todayAm = DateTime(2026, 12, 20, 7, 30).toUtc();
+    final todayPm = DateTime(2026, 12, 20, 20, 0).toUtc();
+
+    Measurement at(String id, DateTime dt, double w) => Measurement(
+      uuid: id,
+      userId: profile.uuid,
+      measuredAtUtc: dt,
+      updatedAtUtc: dt,
+      sourceDeviceId: 'test',
+      captureSource: CaptureSource.manual,
+      evaluationSource: EvaluationSource.manual,
+      weightKg: w,
+    );
+
+    // Dos pesajes hoy + uno ayer: deltaVsYesterday debe comparar contra ayer (78.0), no contra hoy mañana (77.2)
+    final ovSameDay = engine.buildOverview(
+      [
+        at('y', yesterday, 78.0),
+        at('t1', todayAm, 77.2),
+        at('t2', todayPm, 77.5),
+      ],
+      profile,
+      nowUtc: todayPm,
+    );
+    expect(ovSameDay.deltaVsYesterday, closeTo(-0.5, 0.001));
+
+    // Sin pesaje ayer (hueco de 4 días): deltaVsYesterday debe ser null
+    final ovGap = engine.buildOverview(
+      [
+        at('old', DateTime(2026, 12, 15, 8, 0).toUtc(), 79.0),
+        at('t2', todayPm, 77.5),
+      ],
+      profile,
+      nowUtc: todayPm,
+    );
+    expect(ovGap.deltaVsYesterday, isNull);
+  });
+
+  test('A-10: streakDays returns active streak for today/yesterday and 0 when broken', () {
+    final d1 = DateTime(2026, 12, 18, 8, 0).toUtc();
+    final d2 = DateTime(2026, 12, 19, 8, 0).toUtc();
+    final d3 = DateTime(2026, 12, 20, 8, 0).toUtc();
+
+    Measurement at(String id, DateTime dt, double w) => Measurement(
+      uuid: id,
+      userId: profile.uuid,
+      measuredAtUtc: dt,
+      updatedAtUtc: dt,
+      sourceDeviceId: 'test',
+      captureSource: CaptureSource.manual,
+      evaluationSource: EvaluationSource.manual,
+      weightKg: w,
+    );
+
+    final items = [at('1', d1, 78.0), at('2', d2, 77.8), at('3', d3, 77.5)];
+
+    // Mismo día -> racha de 3 días
+    expect(engine.buildOverview(items, profile, nowUtc: d3).streakDays, 3);
+    // Al día siguiente (ayer fue último pesaje) -> racha sigue activa (3)
+    expect(
+      engine
+          .buildOverview(
+            items,
+            profile,
+            nowUtc: d3.add(const Duration(days: 1)),
+          )
+          .streakDays,
+      3,
+    );
+    // 3 días después sin pesarse -> racha rota (0)
+    expect(
+      engine
+          .buildOverview(
+            items,
+            profile,
+            nowUtc: d3.add(const Duration(days: 3)),
+          )
+          .streakDays,
+      0,
+    );
+  });
 }

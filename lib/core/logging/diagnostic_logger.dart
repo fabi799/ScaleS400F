@@ -26,31 +26,37 @@ class DiagnosticLogger {
 
   void info(String category, String message) {
     unawaited(
-      _repo.appendDiagnosticLog(
-        category: category,
-        level: 'INFO',
-        message: message,
-      ),
+      _repo
+          .appendDiagnosticLog(
+            category: category,
+            level: 'INFO',
+            message: message,
+          )
+          .catchError((_) {}),
     );
   }
 
   void warning(String category, String message) {
     unawaited(
-      _repo.appendDiagnosticLog(
-        category: category,
-        level: 'WARN',
-        message: message,
-      ),
+      _repo
+          .appendDiagnosticLog(
+            category: category,
+            level: 'WARN',
+            message: message,
+          )
+          .catchError((_) {}),
     );
   }
 
   void error(String category, String message) {
     unawaited(
-      _repo.appendDiagnosticLog(
-        category: category,
-        level: 'ERROR',
-        message: message,
-      ),
+      _repo
+          .appendDiagnosticLog(
+            category: category,
+            level: 'ERROR',
+            message: message,
+          )
+          .catchError((_) {}),
     );
   }
 }

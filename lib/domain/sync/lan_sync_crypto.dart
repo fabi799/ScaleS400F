@@ -5,8 +5,9 @@ import 'dart:typed_data';
 import 'package:pointycastle/export.dart';
 
 class LanSyncCryptoException implements Exception {
-  LanSyncCryptoException(this.message);
+  LanSyncCryptoException(this.message, {this.isBadRequest = false});
   final String message;
+  final bool isBadRequest;
 
   @override
   String toString() => 'LanSyncCryptoException: $message';
@@ -95,11 +96,13 @@ class LanSyncCrypto {
 
     if (version != 1 ||
         deviceId == null ||
+        deviceId.isEmpty ||
         ts == null ||
         nonceB64 == null ||
         ctB64 == null) {
       throw LanSyncCryptoException(
         'Sobre cifrado LAN incompleto o versión inválida.',
+        isBadRequest: true,
       );
     }
 
@@ -123,19 +126,57 @@ class LanSyncCrypto {
     }
 
     final key = _deriveAes256Key(secretKeyB64);
-    final nonce = base64Decode(nonceB64);
-    final ct = base64Decode(ctB64);
+    Uint8List nonce;
+    Uint8List ct;
+    try {
+      nonce = base64Decode(nonceB64);
+      ct = base64Decode(ctB64);
+    } on FormatException {
+      throw LanSyncCryptoException(
+        'Base64 inválido en sobre cifrado LAN.',
+        isBadRequest: true,
+      );
+    }
+    if (nonce.length != 12) {
+      throw LanSyncCryptoException(
+        'Nonce AES-GCM inválido (debe tener 12 bytes).',
+        isBadRequest: true,
+      );
+    }
+    if (ct.length < 16) {
+      throw LanSyncCryptoException(
+        'Ciphertext AES-GCM truncado.',
+        isBadRequest: true,
+      );
+    }
     final aad = Uint8List.fromList(utf8.encode('v1|$deviceId|$ts'));
 
     try {
       final cipher = GCMBlockCipher(AESEngine())
         ..init(false, AEADParameters(KeyParameter(key), 128, nonce, aad));
       final pt = cipher.process(ct);
+      final decoded = jsonDecode(utf8.decode(pt));
+      if (decoded is! Map<String, dynamic>) {
+        throw LanSyncCryptoException(
+          'El payload descifrado no es un objeto JSON válido.',
+          isBadRequest: true,
+        );
+      }
       _seenNonces[replayKey] = now;
-      return jsonDecode(utf8.decode(pt)) as Map<String, dynamic>;
+      return decoded;
     } on InvalidCipherTextException {
       throw LanSyncCryptoException(
         'Autenticación AEAD fallida (clave incorrecta o paquete alterado).',
+      );
+    } on FormatException {
+      throw LanSyncCryptoException(
+        'Payload JSON malformado tras descifrado.',
+        isBadRequest: true,
+      );
+    } on ArgumentError {
+      throw LanSyncCryptoException(
+        'Parámetros criptográficos inválidos en sobre LAN.',
+        isBadRequest: true,
       );
     }
   }

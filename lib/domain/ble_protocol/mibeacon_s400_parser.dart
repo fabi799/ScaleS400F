@@ -169,8 +169,8 @@ class MiBeaconS400Parser {
       double? imp250;
       var stabilized = false;
 
-      if (mass == 0 && hrRaw == 0 && impRaw > 0) {
-        // Último paquete: alta frecuencia 250 kHz -> estabilizado
+      if (mass == 0 && impRaw > 0) {
+        // Último paquete sin peso: alta frecuencia 250 kHz -> estabilizado
         imp250 = impRaw / 10.0;
         stabilized = true;
       } else if (impRaw > 0) {
