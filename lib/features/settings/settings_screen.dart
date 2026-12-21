@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/updates/release_update_checker.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/transport/mock_scale_transport.dart';
@@ -27,7 +29,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _targetWeightCtrl = TextEditingController();
   final _targetFatCtrl = TextEditingController();
   Sex _sex = Sex.male;
-  String? _loadedProfileUuid;
+  DateTime _birthDate = DateTime.utc(1992, 6, 15);
+  String? _loadedProfileSignature;
   bool _busy = false;
 
   @override
@@ -40,19 +43,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _syncFromProfile(UserProfile p) {
-    if (_loadedProfileUuid == p.uuid) return;
-    _loadedProfileUuid = p.uuid;
+    final sig = '${p.uuid}@${p.updatedAtUtc.microsecondsSinceEpoch}';
+    if (_loadedProfileSignature == sig) return;
+    _loadedProfileSignature = sig;
     _nameCtrl.text = p.name;
     _heightCtrl.text = '${p.heightCm}';
     _targetWeightCtrl.text = p.targetWeightKg?.toStringAsFixed(1) ?? '';
     _targetFatCtrl.text = p.targetFatPercent?.toStringAsFixed(1) ?? '';
     _sex = p.sex;
+    _birthDate = p.birthDate;
   }
 
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(activeProfileProvider).value;
-    final themeMode = ref.watch(themeModeProvider);
+    final activeTheme = ref.watch(themePresetProvider);
     final simEnabled = ref.watch(simulatorEnabledProvider);
     final transport = ref.watch(scaleTransportProvider);
     final creds = ref.watch(scaleCredentialsProvider).value;
@@ -133,16 +138,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      SegmentedButton<Sex>(
-                        segments: Sex.values
-                            .map(
-                              (s) =>
-                                  ButtonSegment(value: s, label: Text(s.label)),
-                            )
-                            .toList(),
-                        selected: {_sex},
-                        onSelectionChanged: (sel) =>
-                            setState(() => _sex = sel.first),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SegmentedButton<Sex>(
+                            segments: Sex.values
+                                .map(
+                                  (s) => ButtonSegment(
+                                    value: s,
+                                    label: Text(s.label),
+                                  ),
+                                )
+                                .toList(),
+                            selected: {_sex},
+                            onSelectionChanged: (sel) =>
+                                setState(() => _sex = sel.first),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _pickBirthDate,
+                            icon: const Icon(Icons.cake_outlined),
+                            label: Text(
+                              'Nacimiento: ${DateFormat('dd/MM/yyyy').format(_birthDate.toLocal())}',
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       FilledButton.icon(
@@ -164,35 +185,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Apariencia y Simulador S400',
+                        'Apariencia, Temas y Simulador S400',
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 12),
-                      SegmentedButton<ThemeMode>(
-                        segments: const [
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            label: Text('Oscuro'),
-                            icon: Icon(Icons.dark_mode_outlined),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            label: Text('Claro'),
-                            icon: Icon(Icons.light_mode_outlined),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            label: Text('Sistema'),
-                            icon: Icon(Icons.brightness_auto_outlined),
-                          ),
-                        ],
-                        selected: {themeMode},
-                        onSelectionChanged: (sel) => ref
-                            .read(themeModeProvider.notifier)
-                            .setMode(sel.first),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: _ThemeSwatchPreview(preset: activeTheme),
+                        title: Text('Tema visual · ${activeTheme.name}'),
+                        subtitle: Text(
+                          '${activeTheme.categoryTag} — ${activeTheme.description}',
+                        ),
+                        trailing: FilledButton.tonalIcon(
+                          onPressed: () => _openThemePicker(activeTheme),
+                          icon: const Icon(Icons.palette_outlined),
+                          label: const Text('Elegir tema'),
+                        ),
+                        onTap: () => _openThemePicker(activeTheme),
                       ),
-                      const SizedBox(height: 14),
+                      const Divider(height: 20),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Modo Simulador Xiaomi S400'),
@@ -390,6 +402,123 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _pickBirthDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birthDate.toLocal(),
+      firstDate: DateTime(1920),
+      lastDate: DateTime(now.year - 8, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _birthDate = DateTime.utc(picked.year, picked.month, picked.day);
+      });
+    }
+  }
+
+  Future<void> _openThemePicker(AppThemePreset current) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (ctx) {
+        final darkPresets = AppThemePreset.values
+            .where((p) => p.isDark)
+            .toList();
+        final lightPresets = AppThemePreset.values
+            .where((p) => !p.isDark)
+            .toList();
+
+        Widget buildTile(AppThemePreset preset) {
+          final selected = preset == current;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            color: selected
+                ? Theme.of(ctx).colorScheme.surfaceContainerHighest
+                : null,
+            child: ListTile(
+              leading: _ThemeSwatchPreview(preset: preset),
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      preset.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    preset.categoryTag,
+                    style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurface
+                          .withValues(alpha: 0.65),
+                    ),
+                  ),
+                ],
+              ),
+              subtitle: Text(preset.description),
+              trailing: selected
+                  ? Icon(
+                      Icons.check_circle,
+                      color: Theme.of(ctx).colorScheme.primary,
+                    )
+                  : const Icon(Icons.chevron_right),
+              onTap: () {
+                ref.read(themePresetProvider.notifier).setPreset(preset);
+                Navigator.of(ctx).pop();
+              },
+            ),
+          );
+        }
+
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.78,
+          minChildSize: 0.5,
+          maxChildSize: 0.92,
+          builder: (_, scrollController) => ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Elige tu tema (8 estilos originales)',
+                      style: Theme.of(ctx).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'TEMAS OSCUROS',
+                style: Theme.of(ctx).textTheme.labelMedium
+                    ?.copyWith(letterSpacing: 1.1, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              for (final p in darkPresets) buildTile(p),
+              const SizedBox(height: 12),
+              Text(
+                'TEMAS CLAROS · EDITORIAL & INDUSTRIAL',
+                style: Theme.of(ctx).textTheme.labelMedium
+                    ?.copyWith(letterSpacing: 1.1, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              for (final p in lightPresets) buildTile(p),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _saveProfile(UserProfile current) async {
     setState(() => _busy = true);
     try {
@@ -398,6 +527,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? current.name
             : _nameCtrl.text.trim(),
         sex: _sex,
+        birthDate: _birthDate,
         heightCm: int.tryParse(_heightCtrl.text) ?? current.heightCm,
         targetWeightKg: double.tryParse(
           _targetWeightCtrl.text.replaceAll(',', '.'),
@@ -503,5 +633,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+}
+
+class _ThemeSwatchPreview extends StatelessWidget {
+  const _ThemeSwatchPreview({required this.preset});
+
+  final AppThemePreset preset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 48,
+      height: 36,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: preset.canvas,
+        borderRadius: BorderRadius.circular(preset.cardRadius.clamp(4, 10)),
+        border: Border.all(color: preset.border, width: 1.2),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _dot(preset.surface, preset.border),
+          _dot(preset.primary, preset.border),
+          _dot(preset.secondary, preset.border),
+        ],
+      ),
+    );
+  }
+
+  Widget _dot(Color color, Color border) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(color: border.withValues(alpha: 0.6), width: 0.8),
+      ),
+    );
   }
 }

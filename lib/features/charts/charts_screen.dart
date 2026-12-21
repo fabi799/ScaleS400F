@@ -374,7 +374,7 @@ class _MainAnalyticsChart extends StatelessWidget {
         LineChartBarData(
           spots: primarySpots,
           isCurved: true,
-          color: AppColors.primary,
+          color: theme.colorScheme.primary,
           barWidth: 2.5,
           dotData: FlDotData(show: primary.length <= 35),
         ),
@@ -388,7 +388,7 @@ class _MainAnalyticsChart extends StatelessWidget {
                 FlSpot(i.toDouble(), secondary[i].value),
             ],
             isCurved: true,
-            color: AppColors.secondary,
+            color: theme.colorScheme.secondary,
             barWidth: 2.5,
             dotData: FlDotData(show: secondary.length <= 35),
           ),
@@ -399,7 +399,7 @@ class _MainAnalyticsChart extends StatelessWidget {
         LineChartBarData(
           spots: primarySpots,
           isCurved: true,
-          color: AppColors.primary,
+          color: theme.colorScheme.primary,
           barWidth: 2.5,
           dotData: const FlDotData(show: false),
         ),

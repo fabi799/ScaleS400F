@@ -244,10 +244,8 @@ class LanSyncServer {
       ),
     );
 
-    // Construir respuesta unificada/delta para el cliente
-    final responseProfiles = await repository.getAllProfilesForSync(
-      sinceUtc: remoteBundle.cursorSinceUtc,
-    );
+    // Construir respuesta unificada/delta para el cliente (perfiles siempre completos)
+    final responseProfiles = await repository.getAllProfilesForSync();
     final responseMeasurements = await repository.getAllMeasurementsForSync(
       sinceUtc: remoteBundle.cursorSinceUtc,
     );

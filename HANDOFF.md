@@ -3,12 +3,12 @@
 > Actualiza este documento al finalizar cada sesión de trabajo en Antigravity para que cualquier agente o nueva conversación retome el proyecto sin fricción.
 
 ## Estado Actual
-- **Fase activa:** **Fase 4 / v1.0.1 PUBLICADA** — Separación de datos reales vs simulación + pulido BLE Android verificados en dispositivo físico S400
+- **Fase activa:** **Fase 4 / v1.0.2 PUBLICADA** — Reconciliación de perfil Android ↔ PC + 8 temas originales en menú de Ajustes
 - **Stack seleccionado:** Flutter `3.50.3` (Dart `3.14.3`) — Android (BLE real S400 + Health Connect + cliente LAN Sync) + Windows (Centro de Análisis + Servidor LAN Sync sin pila BLE)
 - **Repositorio Git remoto:** `https://github.com/fabi799/ScaleS400F` (Público, licencia MIT, rama `main`)
-- **Sincronización Móvil ↔ PC (ADR-005):** **Implementada Opción A — LAN Sync Wi-Fi "Plus"** (puerto fijo `41401`, triple descubrimiento IP cacheada + UDP `41400` + mDNS, QR de emparejamiento, cifrado AEAD `AES-256-GCM` + anti-replay, merge determinista atómico).
-- **GitHub Actions CI/CD:** `.github/workflows/ci.yml` y `.github/workflows/release.yml` activos y fijados a Flutter `3.50.3`. Release `v1.0.0` y `v1.0.1` publicados.
-- **Última actualización:** 2026-12-21 — Hotfix `v1.0.1` (ocultación/borrado de datos demo, badges de origen en Historial, exclusión de `mock` en LAN Sync y pulido BLE Android)
+- **Sincronización Móvil ↔ PC (ADR-005):** **Implementada Opción A — LAN Sync Wi-Fi "Plus"** (puerto fijo `41401`, triple descubrimiento IP cacheada + UDP `41400` + mDNS, QR de emparejamiento, cifrado AEAD `AES-256-GCM` + anti-replay, merge determinista atómico con reconciliación automática de perfil primario).
+- **GitHub Actions CI/CD:** `.github/workflows/ci.yml` y `.github/workflows/release.yml` activos y fijados a Flutter `3.50.3`. Releases `v1.0.0`, `v1.0.1` y `v1.0.2` publicados.
+- **Última actualización:** 2026-12-21 — `v1.0.2` (fix sincronización de perfil de usuario PC ↔ Android + 8 temas visuales originales con menú selector en Ajustes)
 
 ## Completado Hasta Ahora
 - [x] **Fase 0:** Auditoría de los 9 repositorios, especificación BLE S400, arquitectura, ADRs y gobernanza.

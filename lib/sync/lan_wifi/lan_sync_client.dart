@@ -243,9 +243,7 @@ class LanSyncClient implements SyncProvider {
     final localDeviceId = await credentialsStore.getOrCreateLocalDeviceId();
     final sinceUtc = fullResync ? null : peer.lastSyncCursorUtc;
 
-    final outgoingProfiles = await repository.getAllProfilesForSync(
-      sinceUtc: sinceUtc,
-    );
+    final outgoingProfiles = await repository.getAllProfilesForSync();
     final outgoingMeasurements = await repository.getAllMeasurementsForSync(
       sinceUtc: sinceUtc,
     );

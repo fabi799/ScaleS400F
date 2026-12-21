@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/logging/diagnostic_logger.dart';
 import '../../core/security/scale_credentials.dart';
 import '../../core/security/secure_credentials_store.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/updates/release_update_checker.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_backup_service.dart';
@@ -190,6 +191,36 @@ final bodyCompositionCalculatorProvider = Provider<BodyCompositionCalculator>(
 final healthyRangeEvaluatorProvider = Provider<HealthyRangeEvaluator>(
   (ref) => const HealthyRangeEvaluator(),
 );
+
+class ThemePresetNotifier extends Notifier<AppThemePreset> {
+  bool _userChanged = false;
+
+  @override
+  AppThemePreset build() {
+    _hydrate();
+    return AppThemePreset.instrumentS400;
+  }
+
+  Future<void> _hydrate() async {
+    final savedId = await ref
+        .read(credentialsStoreProvider)
+        .loadThemePresetId();
+    if (!_userChanged && savedId != null && savedId.isNotEmpty) {
+      state = AppThemePreset.fromId(savedId);
+    }
+  }
+
+  Future<void> setPreset(AppThemePreset preset) async {
+    _userChanged = true;
+    state = preset;
+    await ref.read(credentialsStoreProvider).saveThemePresetId(preset.id);
+  }
+}
+
+final themePresetProvider =
+    NotifierProvider<ThemePresetNotifier, AppThemePreset>(
+      ThemePresetNotifier.new,
+    );
 
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override

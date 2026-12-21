@@ -15,6 +15,9 @@ abstract class SecureCredentialsStore {
   Future<void> saveLanPeerSecret(String peerId, String secretB64);
   Future<String?> loadLanPeerSecret(String peerId);
   Future<void> deleteLanPeerSecret(String peerId);
+
+  Future<String?> loadThemePresetId();
+  Future<void> saveThemePresetId(String presetId);
 }
 
 class FlutterSecureCredentialsStore implements SecureCredentialsStore {
@@ -30,6 +33,7 @@ class FlutterSecureCredentialsStore implements SecureCredentialsStore {
   static const _kMode = 'scales400_ble_mode';
   static const _kDeviceId = 'scales400_local_device_id';
   static const _kLanSecretPrefix = 'scales400_lan_secret_';
+  static const _kThemePreset = 'scales400_theme_preset';
 
   @override
   Future<ScaleCredentials> loadScaleCredentials() async {
@@ -102,6 +106,20 @@ class FlutterSecureCredentialsStore implements SecureCredentialsStore {
   Future<void> deleteLanPeerSecret(String peerId) async {
     await _storage.delete(key: '$_kLanSecretPrefix$peerId');
   }
+
+  @override
+  Future<String?> loadThemePresetId() async {
+    try {
+      return await _storage.read(key: _kThemePreset);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveThemePresetId(String presetId) async {
+    await _storage.write(key: _kThemePreset, value: presetId);
+  }
 }
 
 class InMemoryCredentialsStore implements SecureCredentialsStore {
@@ -111,6 +129,7 @@ class InMemoryCredentialsStore implements SecureCredentialsStore {
   ScaleCredentials _current = const ScaleCredentials();
   final String _deviceId;
   final _lanSecrets = <String, String>{};
+  String? _themePresetId;
 
   @override
   Future<ScaleCredentials> loadScaleCredentials() async => _current;
@@ -139,5 +158,13 @@ class InMemoryCredentialsStore implements SecureCredentialsStore {
   @override
   Future<void> deleteLanPeerSecret(String peerId) async {
     _lanSecrets.remove(peerId);
+  }
+
+  @override
+  Future<String?> loadThemePresetId() async => _themePresetId;
+
+  @override
+  Future<void> saveThemePresetId(String presetId) async {
+    _themePresetId = presetId;
   }
 }

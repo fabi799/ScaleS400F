@@ -4,6 +4,22 @@ Todos los cambios relevantes de **ScaleS400 Local** se documentan en este archiv
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-21
+
+### Fixed
+- **Sincronización y actualización del perfil de usuario Android ↔ PC:**
+  - UUID canónico compartido (`scales400-primary-profile`) para nuevas instalaciones y **reconciliación automática** en `MeasurementRepository.applySyncMergeTransaction` para instalaciones existentes que tenían UUIDs distintos en PC y Android (elige el perfil personalizado más reciente, reasigna todas las mediciones al perfil ganador y marca el duplicado por defecto como borrado).
+  - `watchPrimaryProfile()` ordena por `updatedAtUtc DESC` y `LanSyncClient`/`LanSyncServer` envían siempre los perfiles completos en cada sync.
+  - `SettingsScreen` refresca reactivamente todos los campos del perfil al recibir cambios por LAN Sync (usando firma `uuid@updatedAtUtc`) y añade selector de **Fecha de nacimiento**.
+  - El Dashboard Hoy muestra el nombre del perfil activo en la cabecera del último pesaje.
+
+### Added
+- **8 temas visuales originales (4 oscuros y 4 claros)** en `AppThemePreset`, persistidos entre sesiones y seleccionables desde el menú **Ajustes → Tema visual**:
+  - *Oscuros:* **Instrumento S400**, **Gruvbox Studio**, **Nord Fjord**, **Espresso & Latón**.
+  - *Claros:* **Braun 1968** (Dieter Rams), **Wabi-Sabi Kyoto** (Japandi), **Swiss Monolith** (Estilo Internacional Suizo), **Editorial Monocle** (prensa impresa).
+- Las gráficas de `ChartsScreen` adoptan dinámicamente los colores primario/secundario del tema elegido.
+- 3 nuevos tests unitarios (`lan_sync_loopback_test.dart` reconciliación de perfil + `app_theme_test.dart`, **43 tests en verde**).
+
 ## [1.0.1] - 2026-12-21
 
 ### Fixed

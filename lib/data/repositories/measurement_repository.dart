@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../core/logging/diagnostic_logger.dart';
 import '../../core/logging/log_sanitizer.dart';
@@ -12,13 +11,15 @@ import '../db/app_database.dart';
 class MeasurementRepository {
   MeasurementRepository(this._db);
 
+  static const String canonicalPrimaryProfileUuid = 'scales400-primary-profile';
+
   final AppDatabase _db;
-  final _uuid = const Uuid();
 
   Future<UserProfile> getOrCreateDefaultProfile() async {
     final existing =
         await (_db.select(_db.userProfiles)
-              ..where((t) => t.deletedAtUtc.isNull())
+              ..where((t) => t.deletedAtUtc.isNull() & t.isGuest.equals(false))
+              ..orderBy([(t) => OrderingTerm.desc(t.updatedAtUtc)])
               ..limit(1))
             .getSingleOrNull();
 
@@ -28,7 +29,7 @@ class MeasurementRepository {
 
     final now = DateTime.now().toUtc();
     final profile = UserProfile(
-      uuid: _uuid.v4(),
+      uuid: canonicalPrimaryProfileUuid,
       name: 'Usuario Principal',
       sex: Sex.male,
       birthDate: DateTime.utc(1992, 6, 15),
@@ -45,7 +46,8 @@ class MeasurementRepository {
 
   Stream<UserProfile?> watchPrimaryProfile() {
     return (_db.select(_db.userProfiles)
-          ..where((t) => t.deletedAtUtc.isNull())
+          ..where((t) => t.deletedAtUtc.isNull() & t.isGuest.equals(false))
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAtUtc)])
           ..limit(1))
         .watchSingleOrNull()
         .map((row) => row == null ? null : _mapProfile(row));
@@ -455,6 +457,37 @@ class MeasurementRepository {
             batch.insertAllOnConflictUpdate(_db.measurementTags, tags);
           }
         });
+      }
+
+      // Reconciliar perfiles primarios duplicados (ej. instalaciones previas
+      // donde Windows y Android generaron UUIDs distintos por defecto).
+      final activePrimaries = await (_db.select(
+        _db.userProfiles,
+      )..where((t) => t.deletedAtUtc.isNull() & t.isGuest.equals(false))).get();
+      if (activePrimaries.length > 1) {
+        activePrimaries.sort((a, b) {
+          final aIsDefault = a.name.trim() == 'Usuario Principal';
+          final bIsDefault = b.name.trim() == 'Usuario Principal';
+          if (aIsDefault != bIsDefault) {
+            return aIsDefault ? 1 : -1;
+          }
+          return b.updatedAtUtc.compareTo(a.updatedAtUtc);
+        });
+        final winner = activePrimaries.first;
+        final now = DateTime.now().toUtc();
+        for (final loser in activePrimaries.skip(1)) {
+          await (_db.update(_db.measurements)
+                ..where((t) => t.userId.equals(loser.uuid)))
+              .write(MeasurementsCompanion(userId: Value(winner.uuid)));
+          await (_db.update(
+            _db.userProfiles,
+          )..where((t) => t.uuid.equals(loser.uuid))).write(
+            UserProfilesCompanion(
+              deletedAtUtc: Value(now),
+              updatedAtUtc: Value(now),
+            ),
+          );
+        }
       }
     });
   }
